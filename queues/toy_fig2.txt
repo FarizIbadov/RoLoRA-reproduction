@@ -1,0 +1,8 @@
+# Figure 2 reproduction: 3 seeds at the learning rates chosen on the validation set (seed-0 sweep),
+# plus learning rates just outside the paper's grid for FedAvg-LoRA and FFA-LoRA (robustness check)
+toy_mnist.py run --clients 5 --seed 0 --rounds 100 --configs fedavg:0.0005,ffa:0.1,rolora:0.005,fedavg:0.0002,fedavg:0.0001,ffa:0.2 --out ../results/toy/fig2_c5_s0.json
+toy_mnist.py run --clients 10 --seed 0 --rounds 100 --configs fedavg:0.0005,ffa:0.1,rolora:0.05,fedavg:0.0002,fedavg:0.0001,ffa:0.2 --out ../results/toy/fig2_c10_s0.json
+toy_mnist.py run --clients 5 --seed 1 --rounds 100 --configs fedavg:0.0005,ffa:0.1,rolora:0.005,fedavg:0.0002,fedavg:0.0001,ffa:0.2 --out ../results/toy/fig2_c5_s1.json
+toy_mnist.py run --clients 10 --seed 1 --rounds 100 --configs fedavg:0.0005,ffa:0.1,rolora:0.05,fedavg:0.0002,fedavg:0.0001,ffa:0.2 --out ../results/toy/fig2_c10_s1.json
+toy_mnist.py run --clients 5 --seed 2 --rounds 100 --configs fedavg:0.0005,ffa:0.1,rolora:0.005,fedavg:0.0002,fedavg:0.0001,ffa:0.2 --out ../results/toy/fig2_c5_s2.json
+toy_mnist.py run --clients 10 --seed 2 --rounds 100 --configs fedavg:0.0005,ffa:0.1,rolora:0.05,fedavg:0.0002,fedavg:0.0001,ffa:0.2 --out ../results/toy/fig2_c10_s2.json

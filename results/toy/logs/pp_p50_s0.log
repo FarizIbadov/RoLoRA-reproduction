@@ -1,0 +1,23 @@
+round 10/200  13s  joined 31  best test 61.90 (fedavg:0.5)
+round 20/200  24s  joined 23  best test 68.56 (rolora:0.1)
+round 30/200  36s  joined 32  best test 76.10 (fedavg:0.5)
+round 40/200  48s  joined 23  best test 81.46 (rolora:0.5)
+round 50/200  60s  joined 27  best test 78.60 (rolora:0.1)
+PAUSED after round 50; run the same command again to continue
+resuming at round 51
+round 60/200  12s  joined 26  best test 86.82 (fedavg:0.5)
+round 70/200  24s  joined 17  best test 82.71 (rolora:0.1:prox=0.1)
+round 80/200  37s  joined 22  best test 86.66 (fedavg:0.5)
+round 90/200  49s  joined 27  best test 86.43 (fedavg:0.5)
+round 100/200  62s  joined 26  best test 89.38 (fedavg:0.5)
+round 110/200  74s  joined 29  best test 86.27 (rolora:0.1:mom=0.9:slr=0.1)
+round 120/200  86s  joined 25  best test 87.07 (rolora_block2:0.1)
+round 130/200  98s  joined 22  best test 86.75 (rolora:0.1:mom=0.9:slr=0.1)
+round 140/200  110s  joined 22  best test 89.90 (fedavg:0.5)
+round 150/200  122s  joined 26  best test 88.17 (rolora:0.1:mom=0.9:slr=0.1)
+round 160/200  135s  joined 27  best test 90.27 (fedavg:0.5)
+round 170/200  148s  joined 24  best test 88.33 (rolora:0.1:mom=0.9:slr=0.1)
+round 180/200  160s  joined 26  best test 87.98 (rolora:0.1:mom=0.9:slr=0.1)
+round 190/200  172s  joined 30  best test 89.48 (fedavg:0.5)
+round 200/200  184s  joined 24  best test 89.60 (fedavg:0.5)
+wrote ../results/toy/pp_p50_s0.json

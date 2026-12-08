@@ -1,0 +1,13 @@
+round 10/100  67s  joined 5  best test 76.72 (fedavg:0.002)
+round 20/100  135s  joined 5  best test 82.23 (rolora:0.02)
+round 30/100  202s  joined 5  best test 85.28 (rolora:0.02)
+round 40/100  270s  joined 5  best test 86.63 (rolora:0.02)
+round 50/100  338s  joined 5  best test 87.38 (rolora:0.02)
+round 60/100  405s  joined 5  best test 87.92 (rolora:0.01)
+round 70/100  473s  joined 5  best test 88.25 (rolora:0.01)
+PAUSED after round 79; run the same command again to continue
+resuming at round 80
+round 80/100  6s  joined 5  best test 88.50 (rolora:0.01)
+round 90/100  72s  joined 5  best test 88.75 (rolora:0.01)
+round 100/100  138s  joined 5  best test 89.05 (rolora:0.01)
+wrote ../results/toy/sweep_c5_s0.json

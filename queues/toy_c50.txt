@@ -1,0 +1,3 @@
+# 50 clients (one digit each, 5 clients per digit), full participation: learning-rate sweep, seed 0
+toy_mnist.py run --clients 50 --seed 0 --rounds 100 --lrs paper --out ../results/toy/sweep_c50_s0.json
+toy_mnist.py run --clients 50 --seed 0 --rounds 100 --configs fedavg:0.2,ffa:0.2,rolora:0.2,fedavg:0.5,ffa:0.5,rolora:0.5 --out ../results/toy/sweep_c50_s0_high.json

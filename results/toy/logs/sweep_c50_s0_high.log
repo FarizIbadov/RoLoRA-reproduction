@@ -1,0 +1,11 @@
+round 10/100  14s  joined 50  best test 74.87 (rolora:0.2)
+round 20/100  27s  joined 50  best test 82.15 (rolora:0.2)
+round 30/100  41s  joined 50  best test 77.90 (fedavg:0.2)
+round 40/100  55s  joined 50  best test 77.89 (fedavg:0.5)
+round 50/100  68s  joined 50  best test 82.66 (fedavg:0.5)
+round 60/100  82s  joined 50  best test 84.29 (rolora:0.5)
+round 70/100  96s  joined 50  best test 86.93 (rolora:0.5)
+round 80/100  109s  joined 50  best test 87.63 (fedavg:0.5)
+round 90/100  123s  joined 50  best test 85.90 (rolora:0.5)
+round 100/100  137s  joined 50  best test 88.56 (fedavg:0.5)
+wrote ../results/toy/sweep_c50_s0_high.json

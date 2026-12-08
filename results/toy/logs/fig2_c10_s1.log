@@ -1,0 +1,13 @@
+round 10/100  13s  joined 10  best test 64.60 (rolora:0.05)
+round 20/100  26s  joined 10  best test 69.67 (rolora:0.05)
+round 30/100  40s  joined 10  best test 76.92 (rolora:0.05)
+round 40/100  53s  joined 10  best test 81.07 (rolora:0.05)
+round 50/100  66s  joined 10  best test 83.00 (rolora:0.05)
+round 60/100  79s  joined 10  best test 84.64 (rolora:0.05)
+PAUSED after round 62; run the same command again to continue
+resuming at round 63
+round 70/100  11s  joined 10  best test 85.63 (rolora:0.05)
+round 80/100  24s  joined 10  best test 86.21 (rolora:0.05)
+round 90/100  37s  joined 10  best test 86.69 (rolora:0.05)
+round 100/100  50s  joined 10  best test 87.06 (rolora:0.05)
+wrote ../results/toy/fig2_c10_s1.json

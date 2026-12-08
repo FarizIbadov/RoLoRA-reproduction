@@ -1,0 +1,15 @@
+.DS_Store
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# MNIST files (download them, see README), checkpoints of unfinished runs, temporary files
+data/
+*.ckpt.pt
+*.tmp
+
+# older split version of the notebook
+colab/old/
+
+# report draft: kept out until it is submitted
+report/

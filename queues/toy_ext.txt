@@ -1,0 +1,18 @@
+# learning rates above the paper's grid at 5 and 10 clients (seed 0)
+toy_mnist.py run --clients 5 --seed 0 --rounds 100 --configs fedavg:0.2,fedavg:0.5,rolora:0.2,rolora:0.5,ffa:0.5 --out ../results/toy/sweep_c5_s0_high.json
+toy_mnist.py run --clients 10 --seed 0 --rounds 100 --configs fedavg:0.2,fedavg:0.5,rolora:0.2,rolora:0.5,ffa:0.5 --out ../results/toy/sweep_c10_s0_high.json
+# extension: partial participation at 50 clients; total client-epochs fixed (rounds = 100 / p)
+toy_mnist.py run --clients 50 --seed 0 --participation 1.0 --rounds 100 --eval-every 1 --configs fedavg:0.1,ffa:0.1,rolora:0.1,rolora_block2:0.1,rolora:0.1:mom=0.9:slr=0.1,fedavg:0.1:mom=0.9:slr=0.1,rolora:0.1:prox=0.1,fedavg:0.1:prox=0.1,fedavg:0.5,rolora:0.5 --out ../results/toy/pp_p100_s0.json
+toy_mnist.py run --clients 50 --seed 0 --participation 0.5 --rounds 200 --eval-every 2 --configs fedavg:0.1,ffa:0.1,rolora:0.1,rolora_block2:0.1,rolora:0.1:mom=0.9:slr=0.1,fedavg:0.1:mom=0.9:slr=0.1,rolora:0.1:prox=0.1,fedavg:0.1:prox=0.1,fedavg:0.5,rolora:0.5 --out ../results/toy/pp_p50_s0.json
+toy_mnist.py run --clients 50 --seed 0 --participation 0.2 --rounds 500 --eval-every 5 --configs fedavg:0.1,ffa:0.1,rolora:0.1,rolora_block2:0.1,rolora:0.1:mom=0.9:slr=0.1,fedavg:0.1:mom=0.9:slr=0.1,rolora:0.1:prox=0.1,fedavg:0.1:prox=0.1,fedavg:0.5,rolora:0.5 --out ../results/toy/pp_p20_s0.json
+toy_mnist.py run --clients 50 --seed 1 --participation 1.0 --rounds 100 --eval-every 1 --configs fedavg:0.1,ffa:0.1,rolora:0.1,rolora_block2:0.1,rolora:0.1:mom=0.9:slr=0.1,fedavg:0.1:mom=0.9:slr=0.1,rolora:0.1:prox=0.1,fedavg:0.1:prox=0.1,fedavg:0.5,rolora:0.5 --out ../results/toy/pp_p100_s1.json
+toy_mnist.py run --clients 50 --seed 1 --participation 0.5 --rounds 200 --eval-every 2 --configs fedavg:0.1,ffa:0.1,rolora:0.1,rolora_block2:0.1,rolora:0.1:mom=0.9:slr=0.1,fedavg:0.1:mom=0.9:slr=0.1,rolora:0.1:prox=0.1,fedavg:0.1:prox=0.1,fedavg:0.5,rolora:0.5 --out ../results/toy/pp_p50_s1.json
+toy_mnist.py run --clients 50 --seed 1 --participation 0.2 --rounds 500 --eval-every 5 --configs fedavg:0.1,ffa:0.1,rolora:0.1,rolora_block2:0.1,rolora:0.1:mom=0.9:slr=0.1,fedavg:0.1:mom=0.9:slr=0.1,rolora:0.1:prox=0.1,fedavg:0.1:prox=0.1,fedavg:0.5,rolora:0.5 --out ../results/toy/pp_p20_s1.json
+toy_mnist.py run --clients 50 --seed 2 --participation 1.0 --rounds 100 --eval-every 1 --configs fedavg:0.1,ffa:0.1,rolora:0.1,rolora_block2:0.1,rolora:0.1:mom=0.9:slr=0.1,fedavg:0.1:mom=0.9:slr=0.1,rolora:0.1:prox=0.1,fedavg:0.1:prox=0.1,fedavg:0.5,rolora:0.5 --out ../results/toy/pp_p100_s2.json
+toy_mnist.py run --clients 50 --seed 2 --participation 0.5 --rounds 200 --eval-every 2 --configs fedavg:0.1,ffa:0.1,rolora:0.1,rolora_block2:0.1,rolora:0.1:mom=0.9:slr=0.1,fedavg:0.1:mom=0.9:slr=0.1,rolora:0.1:prox=0.1,fedavg:0.1:prox=0.1,fedavg:0.5,rolora:0.5 --out ../results/toy/pp_p50_s2.json
+toy_mnist.py run --clients 50 --seed 2 --participation 0.2 --rounds 500 --eval-every 5 --configs fedavg:0.1,ffa:0.1,rolora:0.1,rolora_block2:0.1,rolora:0.1:mom=0.9:slr=0.1,fedavg:0.1:mom=0.9:slr=0.1,rolora:0.1:prox=0.1,fedavg:0.1:prox=0.1,fedavg:0.5,rolora:0.5 --out ../results/toy/pp_p20_s2.json
+# 3-seed check of the large learning rate (0.5, outside the paper's grid) at 5 and 10 clients
+toy_mnist.py run --clients 5 --seed 1 --rounds 100 --configs fedavg:0.5,rolora:0.5 --out ../results/toy/high_c5_s1.json
+toy_mnist.py run --clients 10 --seed 1 --rounds 100 --configs fedavg:0.5,rolora:0.5 --out ../results/toy/high_c10_s1.json
+toy_mnist.py run --clients 5 --seed 2 --rounds 100 --configs fedavg:0.5,rolora:0.5 --out ../results/toy/high_c5_s2.json
+toy_mnist.py run --clients 10 --seed 2 --rounds 100 --configs fedavg:0.5,rolora:0.5 --out ../results/toy/high_c10_s2.json
