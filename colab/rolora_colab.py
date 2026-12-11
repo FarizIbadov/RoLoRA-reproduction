@@ -24,7 +24,8 @@
 # `progress.png` and `progress.txt` in `OUT_DIR`, so you can check them in Google Drive on your phone.
 #
 # ### 1. Settings
-# `RUN` takes these entries; several run one after another. Times are for a T4, from `bench` and the first runs.
+# `RUN` takes these entries; several run one after another, in the order of their cells below (not their order in
+# `RUN`). Times are for a T4, from `bench` and the first runs.
 #
 # | entry | what it runs | time on a T4 |
 # |:--|:--|--:|
@@ -36,24 +37,32 @@
 # | `rte_table1` | RTE with 50, 20 and 3 clients, the paper's Table 1 (9 runs per seed) | 5 h per seed |
 # | `mrpc_tune`, `mrpc_table1` | MRPC, our new dataset (9 runs; 9 runs per seed) | 2 h; 3.5 h per seed |
 # | `mnli_tune`, `mnli_table1` | MNLI (9 runs; 9 runs per seed) | 9 h; 16 h per seed |
-# | `mnli_dirichlet` | MNLI over 10 clients with a Dirichlet split (3 runs per seed) | 5.5 h per seed |
-# | `rte_partial`, `mnli_partial` | partial participation (RTE: 12 runs per seed; MNLI: 12 runs, seed 0) | 5 h per seed; 16 h |
+# | `mnli_dirichlet` | MNLI over 10 clients with a Dirichlet split (3 runs per seed) | 5 h per seed |
+# | `rte_partial`, `mnli_partial` | partial participation (RTE: 15 runs per seed; MNLI: 15 runs, seed 0) | 6 h per seed; 20 h |
 # | `dp_try` | differential privacy on RTE and MNLI | 3-4 h |
+# | `rte_head` | RTE with 20 clients that also train the classifier head (3 runs per seed) | 1.5 h per seed |
+# | `rte_steps` | RTE with 20 clients and 70 local steps per round instead of 20 (3 runs per seed) | 5 h per seed |
+# | `rte_rounds` | RTE with 20 clients and 150 rounds instead of 30 (3 runs per seed) | 7 h per seed |
+# | `mnli_lr` | MNLI with 50 clients at the next learning rate of the grid (3 runs per seed) | 5 h per seed |
 #
-# `RUN` below is set for the draft: the check, the benchmark, tuning and Table 1 for RTE, MRPC and MNLI, and the rank-1
-# simulation, about 42 hours on a T4 (RTE and MRPC are done after about 17). Keep it as it is when you run all again.
+# `RUN` and `SEEDS` below are set for the error bars of the final report: seeds 1 and 2 of Table 1 on RTE and MRPC (36
+# runs, about 14 hours on a T4; RTE runs first). Keep them as they are when you run all again. The draft's runs (the
+# check, the benchmark, tuning and seed 0 of Table 1 for RTE, MRPC and MNLI, and the rank-1 simulation) are done.
+# `RoLoRA_final_colab.ipynb` is this notebook set up for the next runs of the final report, these included.
 #
-# `SEEDS` sets the seeds of the RoBERTa-Large runs in Table 1, the Dirichlet split and RTE partial participation.
-# `[0]` gives one result for every setting, enough for the draft; for the final report set `[0, 1, 2]`: the runs that
-# have finished are skipped, so only seeds 1 and 2 run. The GLUE entries after `rte_tune` use the learning rates it
-# chose, so run `rte_tune` before them, and `mnli_tune` before `mnli_dirichlet`, `mnli_partial` and `dp_try`. `HOURS`
-# pauses the runs after that many hours (0 means no limit). The speed settings (`PRECISION`: fp16 on a T4; `ATTENTION`: fused attention; `PADDING`: each batch padded to
-# its longest example; `LAYER_CACHE`: the frozen lower layers computed once when they fit) are the ones `bench`
-# compares. `DATA_DIR` holds the downloaded data (empty means `/content/rolora_cache`).
+# `SEEDS` sets the seeds of the RoBERTa-Large runs in Table 1, and `EXTRA_SEEDS` those of the Dirichlet split, RTE
+# partial participation, `rte_head`, `rte_steps`, `rte_rounds` and `mnli_lr`. `[0]` gives one result for every
+# setting, enough for the draft; `[0, 1, 2]` gives three: the runs that have finished are skipped, so only seeds 1 and
+# 2 run. The GLUE entries after `rte_tune` use the learning rates it chose, so run `rte_tune` before them, and
+# `mnli_tune` before `mnli_dirichlet`, `mnli_partial`, `dp_try` and `mnli_lr`. `HOURS` pauses the runs after that many
+# hours (0 means no limit). The speed settings (`PRECISION`: fp16 on a T4; `ATTENTION`: fused attention; `PADDING`:
+# each batch padded to its longest example; `LAYER_CACHE`: the frozen lower layers computed once when they fit) are the
+# ones `bench` compares. `DATA_DIR` holds the downloaded data (empty means `/content/rolora_cache`).
 
 # %% run
-RUN = ['check', 'bench', 'rte_tune', 'rte_table1', 'mrpc_tune', 'mrpc_table1', 'mnli_tune', 'mnli_table1', 'rank1']
-SEEDS = [0]
+RUN = ['rte_table1', 'mrpc_table1']
+SEEDS = [0, 1, 2]
+EXTRA_SEEDS = [0]
 OUT_DIR = '/content/drive/MyDrive/rolora_results'
 HOURS = 0
 
@@ -469,7 +478,7 @@ TUNE_ORDER = (5e-3, 2e-2, 1e-3, 5e-2, 1e-2, 2e-3, 1e-1, 5e-4)
 MOMENTUM = dict(mom=0.9, slr=0.1)
 DELTA = 1e-6
 SPEC = dict(task=None, clients=None, method=None, lr=None, seed=0, split='iid', p=1.0, frac=1.0, mom=0.0, slr=1.0,
-            prox=0.0, cdp=None, rdp=None, rounds=None, steps=None, bs=None, evalcap=None, tag=None)
+            prox=0.0, cdp=None, rdp=None, rounds=None, steps=None, bs=None, evalcap=None, tag=None, head=None)
 PAPER = {
     ('mnli', 'iid', 3): dict(fedavg=86.20, ffa=84.58, rolora=85.70),
     ('mnli', 'iid', 20): dict(fedavg=78.55, ffa=80.99, rolora=85.28),
@@ -558,7 +567,7 @@ def epsilon(q, sigma, steps, delta=DELTA):
 # %% [markdown]
 # ### 10. Loading a task
 # `load_task(task)` tokenizes a GLUE task (once per session), loads RoBERTa-Large with every weight frozen, the random
-# classifier head too, and adds LoRA. When it fits in GPU memory, it computes the output of the frozen lower layers once
+# classifier head too (kept in 32 bits, so that a run can train it), and adds LoRA. When it fits in GPU memory, it computes the output of the frozen lower layers once
 # for every example and keeps only the top layers, after checking that the top layer then gives the same output as the
 # full model (the random head is left out of this test). `logits_of(lab, part, idx)` runs the model on a batch, padded
 # to its longest example.
@@ -610,6 +619,7 @@ def load_task(task, precision=PRECISION, attention=ATTENTION, padding=PADDING, l
     model.requires_grad_(False)
     if amp is not None:
         model.to(amp)
+        model.classifier.float()
     model.to(device)
     mods = []
     for layer in model.roberta.encoder.layer[cfg['layers'][0]:cfg['layers'][1]]:
@@ -697,7 +707,9 @@ def logits_of(lab, part, idx):
 # over the clients (equally, or by a Dirichlet distribution of the labels). In each round the joining clients take 20
 # local SGD steps on the matrices their method trains in that round (with the FedProx term, or with per-example
 # clipping and noise for record-level privacy), and the server averages their changes (clipped and noised for
-# client-level privacy, with server momentum if set). It evaluates about 15 times, saves a checkpoint every 2 minutes
+# client-level privacy, with server momentum if set). The classifier head stays frozen at its random start, as in the
+# authors' code, unless the run sets `head='train'`: then every joining client also trains it in every round, and the
+# server averages it like FedAvg. It evaluates about 15 times, saves a checkpoint every 2 minutes
 # and writes the finished run to `OUT_DIR/glue`. While it trains it shows the table of runs, the live chart and the
 # progress line, and copies the chart and the line to `progress.png` and `progress.txt` next to the results (if they
 # cannot be drawn, the training goes on). RTE and MRPC runs need the frozen-layer cache: it stops if the cache is off,
@@ -717,8 +729,12 @@ def train_runs(name, runs, folder=None):
                 s['method'], f'lr{s["lr"]:g}', s['mom'] and f'mom{s["mom"]:g}', s['slr'] != 1 and f'slr{s["slr"]:g}',
                 s['prox'] and f'prox{s["prox"]:g}', s['cdp'] and 'cdp{:g}-{:g}'.format(*s['cdp']),
                 s['rdp'] and 'rdp{:g}-{:g}'.format(*s['rdp']), s['frac'] != 1 and f'frac{s["frac"]:g}']
-        bits += [f'{key}{s[key]}' for key in ('rounds', 'steps', 'bs', 'evalcap', 'tag') if s[key] is not None]
+        bits += [f'{key}{s[key]}' for key in ('rounds', 'steps', 'bs', 'evalcap', 'tag', 'head')
+                 if s[key] is not None]
         names.append('_'.join([b for b in bits if b] + [f's{s["seed"]}']))
+        if s['head'] not in (None, 'train') or s['head'] and (s['mom'] or s['slr'] != 1 or s['cdp'] or s['rdp']):
+            raise ValueError(f"{names[-1]}: head is None or 'train', and a trained head does not go with server "
+                             'momentum, a server learning rate or privacy')
         path = os.path.join(folder, names[-1] + '.json')
         result = json.loads(pathlib.Path(path).read_text()) if os.path.exists(path) else None
         stale.append(bool(result) and s['task'] in ('rte', 'mrpc') and use_cache and not result.get('cached_layers'))
@@ -808,24 +824,28 @@ def train_runs(name, runs, folder=None):
             for head in (model.classifier.dense, model.classifier.out_proj):
                 head.weight.copy_(torch.randn(head.weight.shape, generator=g) * model.config.initializer_range)
                 head.bias.zero_()
-        nA, nB = sum(a.numel() for a in A0), sum(b.numel() for b in B0)
+        heads = [model.classifier.dense.weight, model.classifier.dense.bias, model.classifier.out_proj.weight,
+                 model.classifier.out_proj.bias]
+        H0 = [h.detach().clone() for h in heads] if s['head'] else []
+        nA, nB, nH = sum(a.numel() for a in A0), sum(b.numel() for b in B0), sum(h.numel() for h in H0)
         scaler = torch.amp.GradScaler(device.type, init_scale=2.0 ** 12, enabled=lab['scaler_on'])
         ck = torch.load(ckpt_path, map_location='cpu', weights_only=False) if os.path.exists(ckpt_path) else None
-        if ck and ck['spec'] != s:
+        if ck and any(ck['spec'].get(key, SPEC[key]) != value for key, value in s.items()):
             raise RuntimeError(f'{ckpt_path} belongs to a different run; delete it to start that run over')
         if ck and ck['state'].get('cached_layers', 0) != cached_now:
             print('  its checkpoint was made with another frozen-layer cache setting, so this run starts over')
             ck = None
         if ck:
-            st = dict(ck['state'], **{key: [x.to(device) for x in ck['state'][key]] for key in ('A', 'B', 'vA', 'vB')})
+            st = dict(ck['state'], **{key: [x.to(device) for x in ck['state'].get(key, [])]
+                                      for key in ('A', 'B', 'vA', 'vB', 'H')})
             if lab['scaler_on'] and st['scaler']:
                 scaler.load_state_dict(st['scaler'])
             print(f'  resuming after round {st["round"]} of {rounds}')
         else:
-            st = dict(round=0, A=A0, B=B0, vA=[torch.zeros_like(a) for a in A0], vB=[torch.zeros_like(b) for b in B0],
-                      stream=(np.zeros(N, np.int64), np.zeros(N, np.int64)), ver=np.zeros(2, np.int64),
-                      ver_client=np.zeros((N, 2), np.int64), bytes=0, client_rounds=0, seconds=0.0,
-                      loss_scale=1024.0 if lab['amp'] == torch.float16 else 1.0, good_steps=0, scaler={},
+            st = dict(round=0, A=A0, B=B0, H=H0, vA=[torch.zeros_like(a) for a in A0],
+                      vB=[torch.zeros_like(b) for b in B0], stream=(np.zeros(N, np.int64), np.zeros(N, np.int64)),
+                      ver=np.zeros(2, np.int64), ver_client=np.zeros((N, 2), np.int64), bytes=0, client_rounds=0,
+                      seconds=0.0, loss_scale=1024.0 if lab['amp'] == torch.float16 else 1.0, good_steps=0, scaler={},
                       cached_layers=cached_now,
                       hist=dict(eval_round=[], val=[], test=[], minutes=[], loss=[], agg_err=[], upd_norm=[],
                                 client_norm=[], joined=[]))
@@ -866,6 +886,7 @@ def train_runs(name, runs, folder=None):
                     ver, ver_client = st['ver'].copy(), st['ver_client'].copy()
                     sumA = [torch.zeros_like(a) for a in st['A']] if tA else None
                     sumB = [torch.zeros_like(b) for b in st['B']] if tB else None
+                    sumH = [torch.zeros_like(h) for h in st['H']]
                     keep = [] if tA and tB else None
                     norms, client_losses, sent, shuffles = [], [], 0, {}
                     dp_scale, dp_good = st['loss_scale'], st['good_steps']
@@ -877,8 +898,13 @@ def train_runs(name, runs, folder=None):
                                 m.lora_B.copy_(b)
                             m.lora_A.requires_grad_(tA)
                             m.lora_B.requires_grad_(tB)
-                        params = ([m.lora_A for m in mods] if tA else []) + ([m.lora_B for m in mods] if tB else [])
-                        anchors = (list(st['A']) if tA else []) + (list(st['B']) if tB else [])
+                        for p, h in zip(heads, st['H']):
+                            with torch.no_grad():
+                                p.copy_(h)
+                            p.requires_grad_(True)
+                        params = (([m.lora_A for m in mods] if tA else []) + ([m.lora_B for m in mods] if tB else [])
+                                  + (heads if st['H'] else []))
+                        anchors = (list(st['A']) if tA else []) + (list(st['B']) if tB else []) + list(st['H'])
                         opt = torch.optim.SGD(params, lr=s['lr'], weight_decay=WEIGHT_DECAY)
                         torch.manual_seed(int(np.random.SeedSequence([s['seed'], 4, rnd, c]).generate_state(1)[0]))
                         if s['rdp']:
@@ -950,10 +976,13 @@ def train_runs(name, runs, folder=None):
 
                         dA = [m.lora_A.detach() - a for m, a in zip(mods, st['A'])] if tA else None
                         dB = [m.lora_B.detach() - b for m, b in zip(mods, st['B'])] if tB else None
+                        dH = [p.detach() - h for p, h in zip(heads, st['H'])]
                         for m in mods:
                             m.lora_A.requires_grad_(False)
                             m.lora_B.requires_grad_(False)
                             m.capture = None
+                        for p in heads:
+                            p.requires_grad_(False)
                         client_losses.append(float(total) / steps)
                         norm = math.sqrt(float(torch.stack([x.pow(2).sum() for x in (dA or []) + (dB or [])]).sum()))
                         norms.append(norm)
@@ -963,12 +992,12 @@ def train_runs(name, runs, folder=None):
                             f = min(1.0, s['cdp'][0] / (norm + 1e-12))
                             dA = [x * f for x in dA] if tA else None
                             dB = [x * f for x in dB] if tB else None
-                        for acc, upd in ((sumA, dA), (sumB, dB)):
+                        for acc, upd in ((sumA, dA), (sumB, dB), (sumH, dH)):
                             if acc is not None:
                                 for x, delta in zip(acc, upd):
                                     x.add_(delta)
                         sent += 4 * (nA * int(ver_client[c, 0] != ver[0]) + nB * int(ver_client[c, 1] != ver[1])
-                                     + nA * tA + nB * tB)
+                                     + nA * tA + nB * tB + 2 * nH)
                         ver_client[c] = ver
 
                         if time.time() - last_note > 2:
@@ -1006,6 +1035,7 @@ def train_runs(name, runs, folder=None):
                     else:
                         denom = max(len(join), 1)
                     A, B, vA, vB = st['A'], st['B'], st['vA'], st['vB']
+                    H = [h + x / denom for h, x in zip(st['H'], sumH)]
                     step2 = 0.0
                     if tA:
                         vA = [s['mom'] * v + x / denom for v, x in zip(vA, sumA)]
@@ -1036,15 +1066,18 @@ def train_runs(name, runs, folder=None):
                     hist['upd_norm'].append(math.sqrt(step2))
                     hist['client_norm'].append(float(np.median(norms)) if norms else float('nan'))
                     hist['joined'].append(len(join))
-                    new.update(round=rnd, A=A, B=B, vA=vA, vB=vB, stream=(pos, epoch), ver=ver, ver_client=ver_client,
-                               bytes=st['bytes'] + sent, client_rounds=st['client_rounds'] + len(join),
-                               loss_scale=dp_scale, good_steps=dp_good, scaler=scaler.state_dict())
+                    new.update(round=rnd, A=A, B=B, H=H, vA=vA, vB=vB, stream=(pos, epoch), ver=ver,
+                               ver_client=ver_client, bytes=st['bytes'] + sent,
+                               client_rounds=st['client_rounds'] + len(join), loss_scale=dp_scale, good_steps=dp_good,
+                               scaler=scaler.state_dict())
 
                 if rnd % eval_every == 0 or rnd == rounds:
                     with torch.no_grad():
                         for m, a, b in zip(mods, new['A'], new['B']):
                             m.lora_A.copy_(a)
                             m.lora_B.copy_(b)
+                        for p, h in zip(heads, new['H']):
+                            p.copy_(h)
                     model.eval()
                     accuracy = []
                     for part, chosen in (('train', val_idx), ('test', test_idx)):
@@ -1098,7 +1131,7 @@ def train_runs(name, runs, folder=None):
 
                 out_of_time = deadline is not None and time.time() > deadline
                 if 0 < rnd < rounds and (out_of_time or time.time() - last_save > CKPT_SECONDS):
-                    state = {key: [x.cpu() for x in st[key]] for key in ('A', 'B', 'vA', 'vB')}
+                    state = {key: [x.cpu() for x in st[key]] for key in ('A', 'B', 'vA', 'vB', 'H')}
                     torch.save(dict(spec=s, state=dict(st, seconds=spent + time.time() - t0, **state)), ckpt_path + '.tmp')
                     os.replace(ckpt_path + '.tmp', ckpt_path)
                     last_save = time.time()
@@ -1106,7 +1139,7 @@ def train_runs(name, runs, folder=None):
                         raise TimeoutError(f'{run_name} paused after round {rnd} of {rounds}; '
                                            'run all cells again to continue')
         except KeyboardInterrupt:
-            state = {key: [x.cpu() for x in st[key]] for key in ('A', 'B', 'vA', 'vB')}
+            state = {key: [x.cpu() for x in st[key]] for key in ('A', 'B', 'vA', 'vB', 'H')}
             torch.save(dict(spec=s, state=dict(st, seconds=spent + time.time() - t0, **state)), ckpt_path + '.tmp')
             os.replace(ckpt_path + '.tmp', ckpt_path)
             print(f'{run_name} stopped; running all cells again continues it from round {st["round"] + 1}')
@@ -1120,8 +1153,8 @@ def train_runs(name, runs, folder=None):
             eps = epsilon(min(1.0, bs / min(sizes)), s['rdp'][1], int(round(rounds * p_join * steps)))
         res = dict(name=run_name, spec=s, task=s['task'], clients=N, rounds=rounds, local_steps=steps, batch_size=bs,
                    rank=RANK, alpha=ALPHA, lora_dropout=LORA_DROPOUT, weight_decay=WEIGHT_DECAY, max_len=MAX_LEN,
-                   lora_layers=list(range(*task['layers'])), params_A=nA, params_B=nB, examples_per_client=sizes,
-                   val_size=len(val_idx), test_size=len(test_idx),
+                   lora_layers=list(range(*task['layers'])), params_A=nA, params_B=nB, params_head=nH,
+                   examples_per_client=sizes, val_size=len(val_idx), test_size=len(test_idx),
                    bytes_per_client_round=st['bytes'] / max(st['client_rounds'], 1), client_rounds=st['client_rounds'],
                    epsilon=eps, delta=DELTA if eps is not None else None, device=str(device),
                    gpu=torch.cuda.get_device_name(0) if device.type == 'cuda' else None, precision=lab['precision'],
@@ -1143,14 +1176,14 @@ def train_runs(name, runs, folder=None):
 # ## Check and speed benchmark
 # ### 12. Check
 # `check`: a quick test of every part on this GPU. The toy model's 3-round test ran in cell 6; here come the privacy
-# accountant, RTE with RoBERTa-Large and the cache, two-round runs of each method (with momentum, FedProx and both kinds
-# of privacy) with the live chart, and a run that pauses and resumes, which must give the same numbers as one that runs
-# straight through. Run it first, and again after switching to another type of GPU; it takes a minute or two, so it can
-# stay in `RUN`.
+# accountant, RTE with RoBERTa-Large and the cache, two-round runs of each method (with momentum, FedProx, both kinds
+# of privacy and a trained classifier head) with the live chart, and runs that pause and resume (with the head frozen
+# and trained), which must give the same numbers as runs that go straight through. Run it first, and again after
+# switching to another type of GPU; it takes a few minutes, so it can stay in `RUN`.
 
 # %% run
 CHECK_RUNS = (('fedavg', {}), ('ffa', {}), ('rolora', {}), ('rolora', dict(mom=0.9, slr=0.1, prox=0.01)),
-              ('fedavg', dict(cdp=[0.5, 0.5])), ('rolora', dict(rdp=[1.0, 0.5])))
+              ('fedavg', dict(cdp=[0.5, 0.5])), ('rolora', dict(rdp=[1.0, 0.5])), ('rolora', dict(head='train')))
 
 if 'check' in RUN:
     check_start = time.time()
@@ -1184,23 +1217,33 @@ if 'check' in RUN:
         print(f'      {r["name"]}: {r["bytes_per_client_round"] / 1000:.1f} kB per client and round, {r["seconds"]:.0f} s')
     if not os.path.exists(os.path.join(check_dir, 'progress.png')):
         raise RuntimeError('the live chart was not drawn (the lines above say why)')
+    frozen_head = check_results[CHECK_RUNS.index(('rolora', {}))]
+    trained_head = check_results[CHECK_RUNS.index(('rolora', dict(head='train')))]
+    if trained_head['loss'] == frozen_head['loss'] or not trained_head['params_head']:
+        raise RuntimeError('the run that trains the classifier head trained exactly like the run that does not')
+    print(f'      the trained classifier head ({trained_head["params_head"]:,} numbers) changed the training loss')
 
-    print('[5/5] pause and resume')
-    straight = dict(SPEC, task='rte', clients=3, method='rolora', lr=0.01, rounds=3, steps=2, evalcap=96, tag='straight')
-    straight_result = train_runs('check', [straight], os.path.join(check_dir, 'glue'))[0]
-    deadline, saved_deadline = time.time(), deadline
-    paused = False
-    try:
-        train_runs('check', [dict(straight, tag='resume')], os.path.join(check_dir, 'glue'))
-    except TimeoutError as e:
-        paused = True
-        print('     ', e)
-    deadline = saved_deadline
-    resumed = train_runs('check', [dict(straight, tag='resume')], os.path.join(check_dir, 'glue'))[0]
-    resume_gap = max(abs(x - y) for x, y in zip(straight_result['loss'], resumed['loss']))
-    if not paused or resumed['eval_round'] != [0, 1, 2, 3] or len(resumed['loss']) != 3 or resume_gap > 1e-3:
-        raise RuntimeError('pause and resume did not continue the run correctly')
-    print(f'      ok: the training loss differs from the run without a pause by {resume_gap:.1e}')
+    print('[5/5] pause and resume, with the classifier head frozen and trained')
+    resume_gaps = []
+    for extra in ({}, dict(head='train')):
+        straight = dict(SPEC, task='rte', clients=3, method='rolora', lr=0.01, rounds=3, steps=2, evalcap=96,
+                        tag='straight', **extra)
+        straight_result = train_runs('check', [straight], os.path.join(check_dir, 'glue'))[0]
+        deadline, saved_deadline = time.time(), deadline
+        paused = False
+        try:
+            train_runs('check', [dict(straight, tag='resume')], os.path.join(check_dir, 'glue'))
+        except TimeoutError as e:
+            paused = True
+            print('     ', e)
+        deadline = saved_deadline
+        resumed = train_runs('check', [dict(straight, tag='resume')], os.path.join(check_dir, 'glue'))[0]
+        resume_gaps.append(max(abs(x - y) for x, y in zip(straight_result['loss'], resumed['loss'])))
+        if (not paused or resumed['eval_round'] != [0, 1, 2, 3] or len(resumed['loss']) != 3
+                or resume_gaps[-1] > 1e-3):
+            raise RuntimeError('pause and resume did not continue the run correctly')
+    resume_gap = max(resume_gaps)
+    print(f'      ok: the training loss differs from the runs without a pause by at most {resume_gap:.1e}')
 
     check_summary = dict(when=time.strftime('%Y-%m-%d %H:%M'), machine=machine,
                          minutes=(time.time() - check_start + toy_check['seconds']) / 60,
@@ -1314,8 +1357,8 @@ if 'bench' in RUN and bench_todo:
 #
 # ### 14. RTE: learning-rate tuning
 # `rte_tune`: 20 clients, seed 0 and half the rounds, at every learning rate of the paper's grid (24 runs). Each method
-# keeps the rate with the best accuracy on our validation split (the mean of its last three evaluations); the test set
-# is not used for this.
+# keeps the rate with the best accuracy on our validation split (the mean of its last three evaluations); a tie goes
+# to the lower training loss over the last five rounds. The test set is not used for this.
 
 # %% run
 rte_tune = [dict(SPEC, task='rte', clients=20, method=m, lr=lr, frac=0.5) for lr in TUNE_ORDER for m in METHODS]
@@ -1323,7 +1366,7 @@ rte_tune_results = train_runs('rte_tune', rte_tune)
 rte_lrs = None
 if None not in rte_tune_results:
     rte_lrs = {m: max((r for r in rte_tune_results if r['spec']['method'] == m),
-                      key=lambda r: np.mean(r['val'][-3:]))['spec']['lr'] for m in METHODS}
+                      key=lambda r: (np.mean(r['val'][-3:]), -np.mean(r['loss'][-5:])))['spec']['lr'] for m in METHODS}
     print('RTE learning rates:', rte_lrs)
 
 
@@ -1342,7 +1385,8 @@ rte_table1_results = train_runs('rte_table1', rte_table1)
 # ### 16. MRPC: learning-rate tuning
 # Our new dataset, which the paper does not use: do two sentences from the news mean the same thing? `mrpc_tune`: 20
 # clients, seed 0 and half the rounds, at RTE's best learning rate and its two neighbours in the grid, for each method
-# (9 runs).
+# (9 runs). FFA-LoRA and RoLoRA answered "same" for every validation pair at all three rates, so for them the training
+# loss breaks the tie.
 
 # %% run
 mrpc_tune = [dict(SPEC, task='mrpc', clients=20, method=m, lr=lr, frac=0.5) for m in METHODS
@@ -1351,7 +1395,7 @@ mrpc_tune_results = train_runs('mrpc_tune', mrpc_tune)
 mrpc_lrs = None
 if mrpc_tune and None not in mrpc_tune_results:
     mrpc_lrs = {m: max((r for r in mrpc_tune_results if r['spec']['method'] == m),
-                       key=lambda r: np.mean(r['val'][-3:]))['spec']['lr'] for m in METHODS}
+                       key=lambda r: (np.mean(r['val'][-3:]), -np.mean(r['loss'][-5:])))['spec']['lr'] for m in METHODS}
     print('MRPC learning rates:', mrpc_lrs)
 
 
@@ -1359,9 +1403,14 @@ if mrpc_tune and None not in mrpc_tune_results:
 # ### 17. MRPC: Table 1
 # `mrpc_table1`: 50, 20 and 3 clients for each seed in `SEEDS`, at the chosen learning rates (9 runs per seed). 279 of
 # the 408 test pairs mean the same, so always answering "same" scores 68.4%; an accuracy near that means the model
-# learned nothing.
+# learned nothing. `RoLoRA_lr_fix.ipynb` already trained seed 0 of FFA-LoRA and RoLoRA at these rates; the cell copies
+# those runs from `OUT_DIR/lr_fix/glue`, so they are not trained again.
 
 # %% run
+for f in sorted(glob.glob(os.path.join(OUT_DIR, 'lr_fix', 'glue', 'mrpc_*.json'))):
+    if not os.path.exists(os.path.join(OUT_DIR, 'glue', os.path.basename(f))):
+        shutil.copy(f, os.path.join(OUT_DIR, 'glue'))
+        print('copied from lr_fix:', os.path.basename(f))
 mrpc_table1 = [dict(SPEC, task='mrpc', clients=clients, method=m, lr=mrpc_lrs[m], seed=seed)
                for seed in SEEDS for clients in (50, 20, 3) for m in METHODS] if mrpc_lrs else []
 mrpc_table1_results = train_runs('mrpc_table1', mrpc_table1)
@@ -1380,7 +1429,7 @@ mnli_tune_results = train_runs('mnli_tune', mnli_tune)
 mnli_lrs = None
 if mnli_tune and None not in mnli_tune_results:
     mnli_lrs = {m: max((r for r in mnli_tune_results if r['spec']['method'] == m),
-                       key=lambda r: np.mean(r['val'][-3:]))['spec']['lr'] for m in METHODS}
+                       key=lambda r: (np.mean(r['val'][-3:]), -np.mean(r['loss'][-5:])))['spec']['lr'] for m in METHODS}
     print('MNLI learning rates:', mnli_lrs)
 
 
@@ -1396,32 +1445,33 @@ mnli_table1_results = train_runs('mnli_table1', mnli_table1)
 
 # %% [markdown]
 # ### 20. MNLI: Dirichlet split
-# `mnli_dirichlet`: 10 clients whose labels follow a Dirichlet(0.5) distribution, for each seed in `SEEDS` (the paper's
-# Table 2, 3 runs per seed).
+# `mnli_dirichlet`: 10 clients whose labels follow a Dirichlet(0.5) distribution, for each seed in `EXTRA_SEEDS` (the
+# paper's Table 2, 3 runs per seed).
 
 # %% run
 mnli_dirichlet = [dict(SPEC, task='mnli', clients=10, method=m, lr=mnli_lrs[m], seed=seed, split='dir0.5')
-                  for seed in SEEDS for m in METHODS] if mnli_lrs else []
+                  for seed in EXTRA_SEEDS for m in METHODS] if mnli_lrs else []
 mnli_dirichlet_results = train_runs('mnli_dirichlet', mnli_dirichlet)
 
 
 # %% [markdown]
 # ### 21. Partial participation: RTE
-# Our extension: 50 clients that each join a round with probability 1, 0.5 or 0.2, for FedAvg-LoRA, FFA-LoRA, RoLoRA
-# and RoLoRA with server momentum. The rounds are divided by the probability, so the expected work stays the same.
-# `rte_partial` uses the seeds in `SEEDS` (12 runs per seed); the runs where every client joins, without momentum, are
-# the 50-client runs of Table 1 and share their results.
+# Our extension: 50 clients that each join a round with probability 1, 0.5 or 0.2, for FedAvg-LoRA, FFA-LoRA and
+# RoLoRA, and for RoLoRA and FedAvg-LoRA with server momentum (on the toy model momentum helped FedAvg-LoRA even more
+# than RoLoRA). The rounds are divided by the probability, so the expected work stays the same. `rte_partial` uses the
+# seeds in `EXTRA_SEEDS` (15 runs per seed); the runs where every client joins, without momentum, are the 50-client
+# runs of Table 1 and share their results.
 
 # %% run
-partial_methods = (('fedavg', {}), ('ffa', {}), ('rolora', {}), ('rolora', MOMENTUM))
+partial_methods = (('fedavg', {}), ('ffa', {}), ('rolora', {}), ('rolora', MOMENTUM), ('fedavg', MOMENTUM))
 rte_partial = [dict(SPEC, task='rte', clients=50, method=m, lr=rte_lrs[m], seed=seed, p=p, **extra)
-               for seed in SEEDS for p in (1.0, 0.5, 0.2) for m, extra in partial_methods] if rte_lrs else []
+               for seed in EXTRA_SEEDS for p in (1.0, 0.5, 0.2) for m, extra in partial_methods] if rte_lrs else []
 rte_partial_results = train_runs('rte_partial', rte_partial)
 
 
 # %% [markdown]
 # ### 22. Partial participation: MNLI
-# `mnli_partial`: the same on MNLI with seed 0 (12 runs); its runs where every client joins, without momentum, are the
+# `mnli_partial`: the same on MNLI with seed 0 (15 runs); its runs where every client joins, without momentum, are the
 # 50-client runs of MNLI's Table 1.
 
 # %% run
@@ -1452,7 +1502,60 @@ dp_try_results = train_runs('dp_try', dp_try)
 
 
 # %% [markdown]
-# ### 24. Rank-1 model under partial participation
+# ### 24. Trained classifier head: RTE
+# `rte_head`: RTE with 20 clients as in Table 1, but every client also trains the classifier head in every round and the
+# server averages it, for each seed in `EXTRA_SEEDS` (3 runs per seed), at the learning rates `rte_tune` chose. The
+# authors' code and ours keep the head frozen at its random start and the paper does not say, so this tests whether a
+# trained head explains why our runs with 20 clients do not learn. The head has about 1.05 million numbers, 8 times as
+# many as LoRA, and goes both ways in every round.
+
+# %% run
+rte_head = [dict(SPEC, task='rte', clients=20, method=m, lr=rte_lrs[m], seed=seed, head='train')
+            for seed in EXTRA_SEEDS for m in METHODS] if rte_lrs else []
+rte_head_results = train_runs('rte_head', rte_head)
+
+
+# %% [markdown]
+# ### 25. More local steps: RTE
+# `rte_steps`: RTE with 20 clients, 30 rounds and 70 local steps per round instead of 20, for each seed in
+# `EXTRA_SEEDS` (3 runs per seed), at the learning rates `rte_tune` chose. The paper's Table 6 calls its 20 local
+# updates epochs, and 20 epochs of an RTE client with 20 clients (112 examples, batch 32) are 70 steps, so this tests
+# that reading. A run takes 3.5 times as long as the 20-client run of Table 1.
+
+# %% run
+rte_steps = [dict(SPEC, task='rte', clients=20, method=m, lr=rte_lrs[m], seed=seed, steps=70)
+             for seed in EXTRA_SEEDS for m in METHODS] if rte_lrs else []
+rte_steps_results = train_runs('rte_steps', rte_steps)
+
+
+# %% [markdown]
+# ### 26. More rounds: RTE
+# `rte_rounds`: RTE with 20 clients and 150 rounds instead of 30, for each seed in `EXTRA_SEEDS` (3 runs per seed), at
+# the learning rates `rte_tune` chose. With 3 clients, FFA-LoRA and RoLoRA leave the plateau near chance only after
+# about 95 rounds, so this tests whether our runs with 20 clients only lack rounds. A run takes 5 times as long as the
+# 20-client run of Table 1.
+
+# %% run
+rte_rounds = [dict(SPEC, task='rte', clients=20, method=m, lr=rte_lrs[m], seed=seed, rounds=150)
+              for seed in EXTRA_SEEDS for m in METHODS] if rte_lrs else []
+rte_rounds_results = train_runs('rte_rounds', rte_rounds)
+
+
+# %% [markdown]
+# ### 27. Larger learning rate: MNLI
+# `mnli_lr`: MNLI with 50 clients as in Table 1, at the next learning rate of the grid above the one `mnli_tune` chose,
+# for each seed in `EXTRA_SEEDS` (3 runs per seed). The tuning chose the largest of the three rates it tried for every
+# method, so a larger rate may do better, above all with 50 clients, where a run has only 30 rounds.
+
+# %% run
+mnli_lr = [dict(SPEC, task='mnli', clients=50, method=m, seed=seed,
+                lr=GLUE_LRS[min(GLUE_LRS.index(mnli_lrs[m]) + 1, len(GLUE_LRS) - 1)])
+           for seed in EXTRA_SEEDS for m in METHODS] if mnli_lrs else []
+mnli_lr_results = train_runs('mnli_lr', mnli_lr)
+
+
+# %% [markdown]
+# ### 28. Rank-1 model under partial participation
 # `rank1`: a simulation of the paper's Algorithm 2 on its rank-1 linear model (report Section 6.4) when only some of 50
 # clients join: a random group of 50, 25, 10 or 5 clients does the b-step and another random group the a-step. It
 # checks the angle formula of Section 6.4, how fast the angle shrinks and the extra loss that partial participation
@@ -1528,14 +1631,15 @@ else:
 # Every finished result as tables and graphs, next to the paper's numbers (the paper has none for MRPC). The tables
 # also go into the text for the draft at the end, and the graphs into `OUT_DIR/figures`. Short test runs are left out.
 #
-# ### 25. Where each experiment stands
+# ### 29. Where each experiment stands
 # How many runs of each experiment have finished, where the RoBERTa-Large runs ran, and the last check.
 
 # %% run
 glue_results = dict(rte_tune=rte_tune_results, rte_table1=rte_table1_results, mrpc_tune=mrpc_tune_results,
                     mrpc_table1=mrpc_table1_results, mnli_tune=mnli_tune_results, mnli_table1=mnli_table1_results,
                     mnli_dirichlet=mnli_dirichlet_results, rte_partial=rte_partial_results,
-                    mnli_partial=mnli_partial_results, dp_try=dp_try_results)
+                    mnli_partial=mnli_partial_results, dp_try=dp_try_results, rte_head=rte_head_results,
+                    rte_steps=rte_steps_results, rte_rounds=rte_rounds_results, mnli_lr=mnli_lr_results)
 done = {name: [r for r in results if r] for name, results in glue_results.items()}
 toy_results = {os.path.basename(f)[:-5]: json.loads(pathlib.Path(f).read_text())
                for f in sorted(glob.glob(os.path.join(OUT_DIR, 'toy', '*.json')))}
@@ -1588,7 +1692,7 @@ if check_summary:
                    f'{check_summary["machine"]}. The privacy accountant gave epsilon {check_summary["epsilon"]:.2f} '
                    f'for 60 rounds at 20% participation and noise multiplier 1; LoRA has {check_summary["params_A"]:,} '
                    f'numbers in A and {check_summary["params_B"]:,} in B on RTE; the frozen-layer cache was '
-                   f'{cache_text}; a paused and resumed run differed from one without a pause by '
+                   f'{cache_text}; paused and resumed runs differed from runs without a pause by at most '
                    f'{check_summary["resume_gap"]:.1e} in the training loss. The short RTE runs:',
                    ['run', 'kB per client and round', 'test accuracy (96 examples)', 'seconds'],
                    [[f'`{name}`', f'{v["kB"]:.1f}', f'{v["test"]:.2f}', f'{v["seconds"]:.0f}']
@@ -1604,9 +1708,10 @@ for title, head, rows, left in tables:
 
 
 # %% [markdown]
-# ### 26. RoBERTa-Large results
-# The learning rates the tuning chose, test accuracy next to the paper's Tables 1 and 2, partial participation and
-# privacy. "a ± b" is the mean and sample standard deviation over seeds.
+# ### 30. RoBERTa-Large results
+# The learning rates the tuning chose, test accuracy next to the paper's Tables 1 and 2, partial participation,
+# privacy, and the runs that change one setting of Table 1 (the classifier head, the local steps and the rounds on RTE,
+# the learning rate on MNLI). "a ± b" is the mean and sample standard deviation over seeds.
 
 # %% run
 tables = []
@@ -1686,6 +1791,41 @@ if done['dp_try']:
                    ['task', 'method', 'privacy', 'clip', 'noise multiplier', 'participation', 'test accuracy',
                     'epsilon', 'median client update norm'], rows, 3))
 
+if rte_lrs and (done['rte_head'] or done['rte_steps'] or done['rte_rounds']):
+    rte_why = [(f'Table 1 ({LOCAL_STEPS} local steps, {GLUE_TASKS["rte"]["rounds3"] * 3 // 20} rounds)',
+                done['rte_table1']),
+               ('trained head', done['rte_head']),
+               (f'{rte_steps[0]["steps"]} local steps', done['rte_steps']),
+               (f'{rte_rounds[0]["rounds"]} rounds', done['rte_rounds'])]
+    rows = []
+    for m in METHODS:
+        row = [NAMES[m]]
+        for _, results in rte_why:
+            acc = [r['final_test'] for r in results if r['spec']['clients'] == 20 and r['spec']['method'] == m
+                   and r['spec']['seed'] in EXTRA_SEEDS]
+            row.append(f'{np.mean(acc):.2f} ± {np.std(acc, ddof=1):.2f}' if len(acc) > 1
+                       else f'{acc[0]:.2f}' if acc else '-')
+        rows.append(row + [f'{PAPER[("rte", "iid", 20)][m]:.2f}'])
+    tables.append(('**RTE, 20 clients: one setting of Table 1 changed at a time** (test accuracy after the last round, '
+                   'the seeds in `EXTRA_SEEDS`, at the learning rates of Table 1; the first column is the 20-client '
+                   'run of Table 1)', ['method'] + [label for label, _ in rte_why] + ['paper'], rows, 1))
+
+if done['mnli_lr']:
+    rows = []
+    for m in METHODS:
+        row = [NAMES[m]]
+        for results in (done['mnli_table1'], done['mnli_lr']):
+            rs = [r for r in results if r['spec']['clients'] == 50 and r['spec']['method'] == m
+                  and r['spec']['seed'] in EXTRA_SEEDS]
+            acc = [r['final_test'] for r in rs]
+            row += [f'{rs[0]["spec"]["lr"]:g}' if rs else '-',
+                    f'{np.mean(acc):.2f} ± {np.std(acc, ddof=1):.2f}' if len(acc) > 1
+                    else f'{acc[0]:.2f}' if acc else '-']
+        rows.append(row + [f'{PAPER[("mnli", "iid", 50)][m]:.2f}'])
+    tables.append(('**MNLI, 50 clients: the tuned learning rate and the next one of the grid** (test accuracy after the '
+                   'last of 30 rounds, the seeds in `EXTRA_SEEDS`; the tuned rate gives the 50-client run of Table 1)',
+                   ['method', 'tuned rate', 'accuracy', 'next rate', 'accuracy', 'paper'], rows, 1))
+
 if not tables:
     print('no RoBERTa-Large results yet')
 for title, head, rows, left in tables:
@@ -1698,7 +1838,7 @@ for title, head, rows, left in tables:
 
 
 # %% [markdown]
-# ### 27. Speed, toy model and rank-1 results
+# ### 31. Speed, toy model and rank-1 results
 # The speed benchmark of each GPU, every finished toy run (test accuracy averaged over its last five evaluations;
 # "worst" is the lowest of the last 20 evaluations over the seeds) and the rank-1 simulation.
 
@@ -1783,7 +1923,7 @@ for title, head, rows, left in tables:
 
 
 # %% [markdown]
-# ### 28. Graphs: RoBERTa-Large on GLUE
+# ### 32. Graphs: RoBERTa-Large on GLUE
 # Test accuracy by number of clients next to the paper's (diamonds), the accuracy over the rounds (the mean over seeds
 # with a band of one standard deviation) and the learning-rate tuning.
 
@@ -1884,7 +2024,7 @@ if not glue_panels and not done['mnli_dirichlet'] and not tune_panels:
 
 
 # %% [markdown]
-# ### 29. Graphs: extensions
+# ### 33. Graphs: extensions
 # Partial participation on RoBERTa-Large and on the toy model, the toy model's privacy runs with ε at each noise level,
 # and the rank-1 simulation: how fast the angle to the true direction shrinks, and the extra loss that partial
 # participation leaves next to the formula.
@@ -1998,7 +2138,7 @@ if not glue_pp and not toy_pp and not dp_runs and not rank1:
 
 
 # %% [markdown]
-# ### 30. Graphs: speed
+# ### 34. Graphs: speed
 # The time of one training step as each technique is added (from `bench`), with the speed-up against plain fp32
 # training.
 
@@ -2030,7 +2170,7 @@ if not benches:
 
 
 # %% [markdown]
-# ### 31. Text for the draft
+# ### 35. Text for the draft
 # All the tables above in one text that asks for the report draft to be filled in with them. It is saved as
 # `OUT_DIR/draft_results.md` next to the `figures` folder.
 

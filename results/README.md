@@ -1,6 +1,6 @@
 # Results tables
 
-Every result so far as a table, written by the notebook's last cell from the JSON logs (`glue/`, `toy_colab/`, `rank1.json`, `check/` and `bench_Tesla_T4.json`). Accuracy is in %, and "a ± b" is the mean and sample standard deviation over seeds; "-" marks runs that have not finished yet. The figures are in [`../figures`](../figures).
+Every result so far as a table, written by the notebook's last cell from the JSON logs (`glue/`, `toy_colab/`, `rank1.json`, `check/` and `bench_Tesla_T4.json`). **Update, 2026-12-09:** the MRPC runs of FFA-LoRA and RoLoRA below used learning rates picked by a tie on validation (0.002 and 0.005). They were rerun at 0.01 and 0.02, the rates with the lower training loss, together with RTE at 20 clients at 0.05 and 0.1; see [`lr_fix/lr_fix_results.md`](lr_fix/lr_fix_results.md) and the logs in [`lr_fix/glue`](lr_fix/glue). **Update, 2026-12-11:** the runs added for the final report (seeds 1 and 2 of RTE and MRPC, the Dirichlet split, partial participation and privacy on RoBERTa-Large, and 70 local steps) are in [`final/glue`](final/glue), with their tables in [`final/final_results.md`](final/final_results.md). Accuracy is in %, and "a ± b" is the mean and sample standard deviation over seeds; "-" marks runs that have not finished yet. The figures are in [`../figures`](../figures).
 
 Written on 2026-12-09 at 09:23 from the results in `/content/drive/MyDrive/rolora_results`; this session ran on Tesla T4, 15 GB; Python 3.13.16, PyTorch 2.14.1+cu130, transformers 5.24.1.
 

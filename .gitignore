@@ -11,5 +11,8 @@ data/
 # older split version of the notebook
 colab/old/
 
-# report draft: kept out until it is submitted
+# the reports: kept out until they are submitted, with the formula images that report/make_equations.py draws
+# for their Google Docs versions
 report/
+figures/equations/
+figures/equations_main/
