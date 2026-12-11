@@ -87,7 +87,7 @@ TESTS = [
      'RTE with 20 clients and 70 local steps per round instead of 20, reading the paper\'s "20 epochs" literally '
      '(3 runs per seed)', 'Section 4.4, Appendix D and Table 9', '5 h per seed', [0], ('rte',)),
     ('rte_rounds', '17_rte_rounds', 'RTE with 150 rounds',
-     'RTE with 20 clients and 150 rounds instead of 30 (3 runs per seed)', 'Appendix D', '7 h per seed', [0],
+     'RTE with 20 clients and 150 rounds instead of 30 (3 runs per seed)', 'not in the report yet', '7 h per seed', [0],
      ('rte',)),
     ('mnli_lr', '18_mnli_lr', 'MNLI with a larger learning rate',
      'MNLI with 50 clients as in Table 1, at the next rate of the grid above the tuned one (3 runs per seed)',
