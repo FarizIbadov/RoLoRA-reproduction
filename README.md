@@ -6,6 +6,32 @@ We reproduce and extend **RoLoRA** ([Chen et al., NeurIPS 2025](https://arxiv.or
 
 We test the paper's main claim that RoLoRA stays accurate as the number of clients grows, while FedAvg-LoRA and FFA-LoRA get worse. We use the paper's MNIST toy model and RoBERTa-Large on RTE and MNLI, plus MRPC, a dataset the paper does not use. Then we extend the method to clients that skip rounds (partial participation, with server momentum and FedProx), to differential privacy, to the paper's rank-1 convergence analysis, and to a faster training setup for one GPU.
 
+## Tests
+
+Every test of our report has its own Colab notebook in [`notebooks/`](notebooks). Each notebook holds only the cells its test needs, runs that one test (`RUN` in its first code cell), and shows our results so far in its first text cell, read from the logs in [`results/`](results). [`colab/RoLoRA_colab.ipynb`](colab/RoLoRA_colab.ipynb) still holds every test in one notebook. All notebooks save to the same folder on Google Drive, so a finished run is never repeated. The RoBERTa-Large tests after the tuning use the learning rates the tuning chose, so run the tuning notebooks first, or keep their runs in that folder.
+
+| # | Notebook | What it runs | In the report | Status |
+|--:|:--|:--|:--|:--|
+| 1 | [`01_check`](notebooks/01_check.ipynb) | a quick test of every part on the real model | Appendix B | done, passed |
+| 2 | [`02_bench`](notebooks/02_bench.ipynb) | the time of one training step as each course technique is added | Section 5.4, Table 6 | done |
+| 3 | [`03_toy`](notebooks/03_toy.ipynb) | the paper's MNIST toy model: learning rates, Figure 2, partial participation and privacy | Sections 4.1, 5.1 and 5.2 | done, 28 runs |
+| 4 | [`04_rank1`](notebooks/04_rank1.ipynb) | the rank-1 simulation under partial participation | Section 5.3, Appendix F | done |
+| 5 | [`05_rte_tune`](notebooks/05_rte_tune.ipynb) | RTE learning-rate tuning | Appendix A | done, 24 runs |
+| 6 | [`06_rte_table1`](notebooks/06_rte_table1.ipynb) | RTE with 3, 20 and 50 clients, the paper's Table 1 | Section 4.2, Table 3 | done, seeds 0, 1 and 2 (27 runs) |
+| 7 | [`07_mrpc_tune`](notebooks/07_mrpc_tune.ipynb) | MRPC learning-rate tuning | Appendix A | done, 9 runs |
+| 8 | [`08_mrpc_table1`](notebooks/08_mrpc_table1.ipynb) | MRPC, our new dataset, with 3, 20 and 50 clients | Section 4.2, Table 3 | done, seeds 0, 1 and 2 (27 runs) |
+| 9 | [`09_mnli_tune`](notebooks/09_mnli_tune.ipynb) | MNLI learning-rate tuning | Appendix A | done, 9 runs |
+| 10 | [`10_mnli_table1`](notebooks/10_mnli_table1.ipynb) | MNLI with 3, 20 and 50 clients, the paper's Table 1 | Section 4.2, Table 3 | seed 0 done (9 runs), seeds 1 and 2 not run (about 31 hours) |
+| 11 | [`11_mnli_dirichlet`](notebooks/11_mnli_dirichlet.ipynb) | MNLI over 10 clients with a Dirichlet(0.5) split, the paper's Table 2 | Section 4.3, Table 4 | done, seed 0 (3 runs) |
+| 12 | [`12_rte_partial`](notebooks/12_rte_partial.ipynb) | RTE with 50 clients that join with probability 1, 0.5 or 0.2, with and without server momentum | Section 5.1, Table 10 | done, seed 0 (15 runs) |
+| 13 | [`13_mnli_partial`](notebooks/13_mnli_partial.ipynb) | the same on MNLI | not in the report | not run (about 20 hours) |
+| 14 | [`14_dp`](notebooks/14_dp.ipynb) | RoLoRA with client-level privacy on RTE and record-level privacy on MNLI | Section 5.2, Table 12 | done, 3 runs |
+| 15 | [`15_rte_head`](notebooks/15_rte_head.ipynb) | RTE with 20 clients that also train the classifier head | Section 4.4, Table 9 | running in Colab now (1 of 3 runs done) |
+| 16 | [`16_rte_steps`](notebooks/16_rte_steps.ipynb) | RTE with 20 clients and 70 local steps per round instead of 20 | Section 4.4, Table 9 | done, 3 runs |
+| 17 | [`17_rte_rounds`](notebooks/17_rte_rounds.ipynb) | RTE with 20 clients and 150 rounds instead of 30 | Appendix D | queued after test 18 (about 7 hours) |
+| 18 | [`18_mnli_lr`](notebooks/18_mnli_lr.ipynb) | MNLI with 50 clients at the next larger learning rate | Section 4.4, Table 9 | queued after test 15 (about 5 hours) |
+| 19 | [`RoLoRA_lr_fix`](colab/RoLoRA_lr_fix.ipynb) | MRPC reruns at the corrected learning rates, and RTE with 20 clients at 0.05 and 0.1 | Appendix D | done, 12 runs |
+
 ## Results
 
 Every number below is computed from the JSON logs in [`results/`](results). The toy model uses three seeds, RTE and MRPC on RoBERTa-Large use seeds 0, 1 and 2, and MNLI and the tests that change one setting use seed 0 so far.
@@ -15,25 +41,26 @@ Every number below is computed from the JSON logs in [`results/`](results). The 
 - **RoBERTa-Large, 20 and 50 clients.** Not reproduced. On MNLI FedAvg-LoRA, the weakest method in the paper, is the best in our runs (82.3% and 61.8%, against 78.6% and 52.6% in the paper), while RoLoRA reaches only 70.9% and 34.7% (85.3% and 83.0% in the paper). On RTE and MRPC every method ends on average within 4 points of always giving the most common answer (52.7% on RTE, 68.4% on MRPC), while the paper's RoLoRA reaches 78.8% and 75.6% on RTE. The aggregation error that the paper blames for FedAvg-LoRA's decline is small at our tuned rates, a median of 0.7% to 3.8% of the update. Every run starts on a plateau at the level of always giving the most common answer, and our settings give too few rounds to leave it, above all to the methods that train one matrix per round. The paper's RoLoRA learns within the same rounds, so some setting must still differ from ours.
 - **One setting changed at a time, seed 0.** With 70 local steps per round instead of 20, every method learns RTE with 20 clients, but in the reverse of the paper's order (FedAvg-LoRA 78.0%, FFA-LoRA 74.0%, RoLoRA 69.0%). With 50 clients and 20% participation, which gives 60 rounds instead of 12, FedAvg-LoRA reaches 77.3% on RTE, while FFA-LoRA ends at 57.4% and RoLoRA at 49.1%. Larger learning rates (0.05 and 0.1 on RTE with 20 clients) did not close the gap.
 - **Non-IID MNLI, seed 0.** With the labels split over 10 clients by Dirichlet(0.5), as in the paper's Table 2, FedAvg-LoRA reaches 83.3% and FFA-LoRA 77.5%, 2.1 and 1.9 points above the paper. RoLoRA learns until round 90 (72.8%), then its update grows to about five times the usual size and it falls back to always giving the most common answer (35.45% at the end, against 82.6% in the paper).
-- **Partial participation, toy model, 50 clients, three seeds.** When each client joins a round with probability 0.2, RoLoRA drops from 87.6% to 81.2% but stays ahead of FedAvg-LoRA (79.9%) and FFA-LoRA (63.4%). Server momentum recovers about two thirds of the loss (85.3%), but it helps FedAvg-LoRA even more (86.0%), and FedProx helps RoLoRA a little (83.1%). On RoBERTa-Large (RTE, 50 clients, seed 0) RoLoRA does not leave the plateau at 50% or 20% participation, with or without momentum.
+- **Partial participation, toy model, 50 clients, three seeds.** When each client joins a round with probability 0.2, RoLoRA drops from 87.6% to 81.2% but stays ahead of FedAvg-LoRA (79.9%) and FFA-LoRA (63.4%). Server momentum recovers about two thirds of the loss (85.3%), but it helps FedAvg-LoRA even more (86.0%), and FedProx helps RoLoRA a little (83.1%). On RoBERTa-Large (RTE, 50 clients, seed 0) RoLoRA does not leave the plateau at 50% or 20% participation, with or without momentum. FedAvg-LoRA reaches 77.3% at 20% participation, where it gets 60 rounds, but only 54.5% with momentum, so momentum helps neither method there.
 - **Privacy, toy model, 50 clients, 20% participation, three seeds.** With record-level privacy (DP-SGD) RoLoRA keeps 84.4% to 86.2% for ε from 66.1 down to 11.3, while FedAvg-LoRA falls from 79.9% to between 56.3% and 62.5%. Client-level privacy (DP-FedAvg) costs every method far more, and at ε = 8.7 every method is below 42%. On RoBERTa-Large (MNLI, 50 clients, 20% participation) RoLoRA with record-level privacy reaches 46.5% at ε = 1.27.
 - **Rank-1 model, a simulation of the paper's Algorithm 2 with 50 clients.** When only some clients join each step, RoLoRA still finds the shared direction, and its loss above the minimum matches γ²(N−k)/(k(N−1)) to within 2%. FFA-LoRA, whose *a* stays at its random start, stays about 1 above the minimum.
 - **Speed.** Mixed precision, fused attention, dynamic padding and caching the frozen lower layers make a RoBERTa-Large training step 5.7 to 11 times faster on a Colab T4. An RTE run takes 29 minutes instead of an estimated 3.3 hours, and the 27 seed-0 runs of the paper's Table 1 setting took 22 T4-hours instead of an estimated 152.
 
 ![Test accuracy after the last round on RTE, MRPC and MNLI with 3, 20 and 50 clients, and on MNLI with a Dirichlet(0.5) split over 10 clients. The bars on RTE and MRPC are means over three seeds with one standard deviation, and the diamonds are the paper's numbers.](figures/notebook/glue_accuracy.png)
 
-Every result as a table is in [`results/final/final_results.md`](results/final/final_results.md), and the earlier tables in [`results/README.md`](results/README.md).
+Every run of a test is listed with its result in the first text cell of the test's notebook. The tables the notebook wrote before the last runs are in [`results/final/final_results.md`](results/final/final_results.md), and the earlier tables in [`results/README.md`](results/README.md).
 
-**Still to run.** The final report still needs 30 runs, about 46 hours on a T4. These are seeds 1 and 2 of MNLI with 3, 20 and 50 clients (18 runs), and three runs each of RTE with a trained classifier head, RTE with 150 rounds, MNLI with 50 clients at the next larger learning rate, and FedAvg-LoRA with server momentum under partial participation on RTE. [`colab/RoLoRA_final_colab.ipynb`](colab/RoLoRA_final_colab.ipynb) runs exactly these ([open it in Colab](https://colab.research.google.com/github/FarizIbadov/RoLoRA-reproduction/blob/main/colab/RoLoRA_final_colab.ipynb)).
+**Still running.** The last tests run one after another on a Colab T4: the trained classifier head (test 15), then MNLI with a larger learning rate (test 18) and RTE with 150 rounds (test 17). Seeds 1 and 2 of MNLI (test 10, about 31 hours) and MNLI with partial participation (test 13, about 20 hours) are not run. [`colab/RoLoRA_final_colab.ipynb`](colab/RoLoRA_final_colab.ipynb) runs all the remaining runs in one notebook.
 
 ## What is where
 
 | Folder | Contents |
 |:--|:--|
+| `notebooks/` | One Colab notebook per test (see Tests above), built by `colab/make_test_notebooks.py` from `colab/rolora_colab.py`. Each shows our results so far in its first text cell. |
 | `colab/` | `RoLoRA_colab.ipynb`, one notebook for every experiment (the toy model, RTE, MRPC, MNLI, the benchmark and the extensions), built by `make_notebook.py` from `rolora_colab.py`. `RoLoRA_lr_fix.ipynb` (built by `make_lr_fix_notebook.py` from `rolora_lr_fix.py`, with the same training code) reran MRPC for FFA-LoRA and RoLoRA at corrected learning rates and RTE with 20 clients at 0.05 and 0.1. `RoLoRA_final_colab.ipynb` (built by `make_final_notebook.py` from `rolora_colab.py`) runs the experiments added for the final report, and its `RUN` now holds only the runs still missing. |
 | `code/` | The MNIST toy model (`toy_mnist.py`), a queue that runs one experiment after another (`run_queue.py`), and `make_figures.py`, which draws the report's figures and `results/summary.json` from the logs |
 | `queues/` | The toy-model runs, one command per line |
-| `tests/` | Unit tests for the toy model |
+| `tests/` | Unit tests for the toy model (`python -m pytest tests`) |
 | `results/` | One JSON log per run. `glue/` holds the first RoBERTa-Large runs (seed 0 and the learning-rate tuning, where `frac0.5` marks the shorter tuning runs), `lr_fix/` the twelve reruns of `RoLoRA_lr_fix.ipynb`, and `final/` the runs added for the final report, with their tables in `final/final_results.md`. A name gives the task, the number of clients, the method, the learning rate, any changed setting and the seed. `toy_colab/` holds the 28 toy-model runs of the notebook (on a Colab T4), and `toy/` the first 15 on a laptop (Apple M1 Pro), which agree with Colab to within 0.01 points except at learning rates of 0.1 and above, where training is unstable (up to 3.5 points). `rank1.json` holds the rank-1 simulation, `check/summary.json` the notebook's last self-test, and `bench_Tesla_T4.json` the time per training step with each speed-up. |
 | `figures/` | The report's figures, drawn by `code/make_figures.py` (the `_col` versions are one column wide, as in the final report), and in `notebook/` the notebook's own figures (accuracy and training curves on GLUE, learning-rate tuning, partial participation, privacy, the rank-1 simulation and the speed-ups) |
 
@@ -41,14 +68,13 @@ Every result as a table is in [`results/final/final_results.md`](results/final/f
 
 **RoBERTa-Large and all other experiments (Google Colab)**
 
-1. Open `colab/RoLoRA_colab.ipynb` in Colab (*File > Open notebook > GitHub*, or upload it).
+1. Open the notebook of a test from `notebooks/` in Colab (*File > Open notebook > GitHub*, or upload it). Start with `01_check.ipynb`, which tests every part in about 4 minutes. To run several tests in one notebook, open `colab/RoLoRA_colab.ipynb` instead and list them in `RUN` in its first code cell.
 2. Choose *Runtime > Change runtime type > T4 GPU*.
-3. Set `RUN` in the first code cell. Start with `RUN = ['check']`, which tests every part in about 3 minutes. The Settings cell lists every entry and its time on a T4.
-4. Choose *Runtime > Run all* and allow access to Google Drive.
+3. Choose *Runtime > Run all* and allow access to Google Drive.
 
 The notebook downloads GLUE and MNIST itself and saves results and checkpoints to `MyDrive/rolora_results`. Keep the tab open and the computer awake while it runs. If Colab stops, choose *Run all* again with the same `RUN`. Finished runs are skipped, and the run in progress continues from its last checkpoint, at most 2 minutes back. The notebook also runs on other NVIDIA GPUs.
 
-After changing `colab/rolora_colab.py`, rebuild the notebooks with `python colab/make_notebook.py` and `python colab/make_final_notebook.py`.
+After changing `colab/rolora_colab.py`, rebuild the notebooks with `python colab/make_notebook.py`, `python colab/make_final_notebook.py` and `python colab/make_test_notebooks.py`. The last one also refreshes the results in each test notebook from the logs.
 
 **MNIST toy model on your own machine**
 
@@ -63,7 +89,7 @@ python make_figures.py                                    # writes figures/ and 
 
 `run_queue.py` skips finished runs and resumes a paused one, so run it again to continue. `python toy_mnist.py --help` lists the options, namely the methods, learning rates, partial participation, server momentum, FedProx and privacy.
 
-**Tests.** Run `python -m pytest tests`.
+**Unit tests.** Run `python -m pytest tests`.
 
 ## Reference
 
