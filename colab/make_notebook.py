@@ -20,6 +20,12 @@ import re
 import symtable
 import tokenize
 
+try:
+    import black
+except ImportError:
+    raise SystemExit('The notebooks are formatted with black. Install it (pip install black) or run '
+                     'this script with: uv run --no-project --with black python colab/make_notebook.py')
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 MARK = '# %%'
 TEXT_MARK = '# %% [markdown]'
@@ -136,6 +142,38 @@ def text_of(section):
     return text
 
 
+LINE_LENGTH = 100
+COMPOUND = tuple(getattr(ast, n) for n in ('If', 'For', 'AsyncFor', 'While', 'With', 'AsyncWith', 'Try', 'TryStar',
+                                          'FunctionDef', 'AsyncFunctionDef', 'ClassDef', 'Match') if hasattr(ast, n))
+
+
+def pretty(code):
+    """A code cell laid out for reading: black wraps it at LINE_LENGTH characters (quotes kept as they are), and a
+    blank line goes before and after every block (if, for, while, with, try, def, class) that has statements next to
+    it in the same body. Only the layout changes: the build stops if the syntax tree differs."""
+    out = black.format_str(code, mode=black.Mode(line_length=LINE_LENGTH, string_normalization=False))
+    tree = ast.parse(out)
+    blank_before = set()
+    for node in ast.walk(tree):
+        bodies = [getattr(node, f, None) for f in ('body', 'orelse', 'finalbody')]
+        bodies += [h.body for h in getattr(node, 'handlers', [])] + [c.body for c in getattr(node, 'cases', [])]
+        for body in bodies:
+            if not isinstance(body, list):
+                continue
+            for a, b in zip(body, body[1:]):
+                if isinstance(a, COMPOUND) or isinstance(b, COMPOUND):
+                    blank_before.add(min([b.lineno] + [d.lineno for d in getattr(b, 'decorator_list', [])]) - 1)
+    rows, spaced = out.split('\n'), []
+    for i, row in enumerate(rows):
+        if i in blank_before and spaced and spaced[-1].strip():
+            spaced.append('')
+        spaced.append(row)
+    out = '\n'.join(spaced)
+    if ast.dump(ast.parse(out)) != ast.dump(ast.parse(code)):
+        raise AssertionError('pretty() changed the code, not only its layout')
+    return out
+
+
 def cells_of(src):
     """The script as a list of ('markdown' | 'code', source, runs) cells, where runs is True for a '# %% run' code
     cell; code sections that hold only comments (the file header) are dropped."""
@@ -153,7 +191,7 @@ def cells_of(src):
         else:
             code = strip('\n'.join(section) + '\n')
             if code.strip():
-                cells.append(('code', code, bool(section) and section[0].startswith(RUN_MARK)))
+                cells.append(('code', pretty(code), bool(section) and section[0].startswith(RUN_MARK)))
     return cells
 
 

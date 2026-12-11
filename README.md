@@ -74,7 +74,7 @@ Every run of a test is listed with its result in the first text cell of the test
 
 The notebook downloads GLUE and MNIST itself and saves results and checkpoints to `MyDrive/rolora_results`. Keep the tab open and the computer awake while it runs. If Colab stops, choose *Run all* again with the same `RUN`. Finished runs are skipped, and the run in progress continues from its last checkpoint, at most 2 minutes back. The notebook also runs on other NVIDIA GPUs.
 
-After changing `colab/rolora_colab.py`, rebuild the notebooks with `python colab/make_notebook.py`, `python colab/make_final_notebook.py` and `python colab/make_test_notebooks.py`. The last one also refreshes the results in each test notebook from the logs.
+After changing `colab/rolora_colab.py`, rebuild the notebooks with `python colab/make_notebook.py`, `python colab/make_final_notebook.py` and `python colab/make_test_notebooks.py`. The last one also refreshes the results in each test notebook from the logs. The builders lay out the code with black (`pip install black`), wrapped at 100 characters with a blank line around every block, and stop if the code itself changes.
 
 **MNIST toy model on your own machine**
 
