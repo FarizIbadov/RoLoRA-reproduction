@@ -150,12 +150,13 @@ def glue_table(entry, runs):
                                  d['spec']['lr'], d['spec']['seed'], d['name']))
     if not rows:
         return 'No run of this test has finished yet.'
-    out = ['| run | clients | method | learning rate | seed | rounds | test accuracy (%) | minutes on a T4 |',
-           '|:--|--:|:--|--:|--:|--:|--:|--:|']
+    out = ['| run | clients | method | learning rate | seed | rounds | test accuracy (%) | minutes | GPU |',
+           '|:--|--:|:--|--:|--:|--:|--:|--:|:--|']
     for d in rows:
         s = d['spec']
+        gpu = {'Tesla T4': 'T4'}.get(d['gpu'], d['gpu'].replace('NVIDIA ', '').split('-')[0])
         out.append(f'| `{d["name"]}` | {s["clients"]} | {s["method"]} | {s["lr"]:g} | {s["seed"]} | {d["rounds"]} | '
-                   f'{d["final_test"]:.2f} | {d["seconds"] / 60:.0f} |')
+                   f'{d["final_test"]:.2f} | {d["seconds"] / 60:.0f} | {gpu} |')
     folders = sorted({d['folder'] for d in rows})
     return ('\n'.join(out) + f'\n\nThe test accuracy is after the last round. The logs are in '
             + ' and '.join(f'`{f}`' for f in folders) + ' of the repository.')
