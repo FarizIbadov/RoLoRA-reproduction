@@ -24,7 +24,7 @@ Every test of our report has its own Colab notebook in [`notebooks/`](notebooks)
 | 10 | [`10_mnli_table1`](notebooks/10_mnli_table1.ipynb) | MNLI with 3, 20 and 50 clients, the paper's Table 1 | Section 4.2, Table 3 | done, three seeds (27 runs, seeds 1 and 2 on an A100) |
 | 11 | [`11_mnli_dirichlet`](notebooks/11_mnli_dirichlet.ipynb) | MNLI over 10 clients with a Dirichlet(0.5) split, the paper's Table 2 | Section 4.3, Table 4 | done, seed 0 (3 runs) |
 | 12 | [`12_rte_partial`](notebooks/12_rte_partial.ipynb) | RTE with 50 clients that join with probability 1, 0.5 or 0.2, with and without server momentum | Section 5.1, Table 10 | done, seed 0 (15 runs) |
-| 13 | [`13_mnli_partial`](notebooks/13_mnli_partial.ipynb) | the same on MNLI | not in the report | not run (about 20 hours) |
+| 13 | [`13_mnli_partial`](notebooks/13_mnli_partial.ipynb) | the same on MNLI | Section 5.1, Table 10 | done, seed 0 (15 runs, the 12 new ones on an A100) |
 | 14 | [`14_dp`](notebooks/14_dp.ipynb) | RoLoRA with client-level privacy on RTE and record-level privacy on MNLI | Section 5.2, Table 12 | done, 3 runs |
 | 15 | [`15_rte_head`](notebooks/15_rte_head.ipynb) | RTE with 20 clients that also train the classifier head | Section 4.4, Table 9 | done, 3 runs |
 | 16 | [`16_rte_steps`](notebooks/16_rte_steps.ipynb) | RTE with 20 clients and 70 local steps per round instead of 20 | Section 4.4, Table 9 | done, 3 runs |
@@ -50,7 +50,7 @@ Every number below is computed from the JSON logs in [`results/`](results). The 
 
 Every run of a test is listed with its result in the first text cell of the test's notebook. The tables the notebook wrote before the last runs are in [`results/final/final_results.md`](results/final/final_results.md), and the earlier tables in [`results/README.md`](results/README.md).
 
-**Not run.** MNLI with partial participation (test 13, about 20 hours) is not in the report. Seeds 1 and 2 of MNLI (test 10) ran on a Colab A100, because they would have taken about 31 hours on a T4, with the same code, seeds and fp16 mixed precision. [`colab/RoLoRA_final_colab.ipynb`](colab/RoLoRA_final_colab.ipynb) holds the runs added for the final report.
+**A100 runs.** Seeds 1 and 2 of MNLI (test 10) and the 12 new runs of MNLI with partial participation (test 13) ran on a Colab A100, because on a T4 they would have taken about 31 and 20 hours, with the same code, seeds and fp16 mixed precision. [`colab/RoLoRA_final_colab.ipynb`](colab/RoLoRA_final_colab.ipynb) holds the runs added for the final report.
 
 ## What is where
 
