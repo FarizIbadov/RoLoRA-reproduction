@@ -58,15 +58,13 @@ Every run of a test is listed with its result in the first text cell of the test
 |:--|:--|
 | `notebooks/` | One Colab notebook per test (see Tests above), built by `colab/make_test_notebooks.py` from `colab/rolora_colab.py`. Each shows our results so far in its first text cell. |
 | `colab/` | `RoLoRA_colab.ipynb`, one notebook for every experiment (the toy model, RTE, MRPC, MNLI, the benchmark and the extensions), built by `make_notebook.py` from `rolora_colab.py`. `RoLoRA_lr_fix.ipynb` (built by `make_lr_fix_notebook.py` from `rolora_lr_fix.py`, with the same training code) reran MRPC for FFA-LoRA and RoLoRA at corrected learning rates and RTE with 20 clients at 0.05 and 0.1. `RoLoRA_final_colab.ipynb` (built by `make_final_notebook.py` from `rolora_colab.py`) runs the experiments added for the final report, and its `RUN` now holds only the runs still missing. |
-| `code/` | The MNIST toy model (`toy_mnist.py`), a queue that runs one experiment after another (`run_queue.py`), and `make_figures.py`, which draws the report's figures and `results/summary.json` from the logs |
-| `queues/` | The toy-model runs, one command per line |
-| `tests/` | Unit tests for the toy model (`python -m pytest tests`) |
+| `code/` | `make_figures.py`, which draws the report's figures and `results/summary.json` from the logs |
 | `results/` | One JSON log per run. `glue/` holds the first RoBERTa-Large runs (seed 0 and the learning-rate tuning, where `frac0.5` marks the shorter tuning runs), `lr_fix/` the twelve reruns of `RoLoRA_lr_fix.ipynb`, and `final/` the runs added for the final report, with their tables in `final/final_results.md`. A name gives the task, the number of clients, the method, the learning rate, any changed setting and the seed. `toy_colab/` holds the 31 toy-model runs of the notebook (on a Colab T4, apart from the three runs with record-level clipping alone, which ran on an A100). `rank1.json` holds the rank-1 simulation, `check/summary.json` the notebook's last self-test, and `bench_Tesla_T4.json` the time per training step with each speed-up. |
 | `figures/` | The report's figures, drawn by `code/make_figures.py` (the `_col` versions are one column wide, as in the final report), and in `notebook/` the notebook's own figures (accuracy and training curves on GLUE, learning-rate tuning, partial participation, privacy, the rank-1 simulation and the speed-ups) |
 
 ## How to run
 
-**RoBERTa-Large and all other experiments (Google Colab)**
+**Every experiment, the toy model included (Google Colab)**
 
 1. Open the notebook of a test from `notebooks/` in Colab (*File > Open notebook > GitHub*, or upload it). Start with `01_check.ipynb`, which tests every part in a few minutes. To run several tests in one notebook, open `colab/RoLoRA_colab.ipynb` instead and list them in `RUN` in its first code cell.
 2. Choose *Runtime > Change runtime type > T4 GPU*.
@@ -76,20 +74,13 @@ The notebook downloads GLUE and MNIST itself and saves results and checkpoints t
 
 After changing `colab/rolora_colab.py`, rebuild the notebooks with `python colab/make_notebook.py`, `python colab/make_final_notebook.py` and `python colab/make_test_notebooks.py`. The last one also refreshes the results in each test notebook from the logs. The builders lay out the code with black (`pip install black`), wrapped at 100 characters with a blank line around every block, and stop if the code itself changes.
 
-**MNIST toy model on your own machine**
-
-Put the four MNIST files (`train-images-idx3-ubyte.gz`, `train-labels-idx1-ubyte.gz`, `t10k-images-idx3-ubyte.gz`, `t10k-labels-idx1-ubyte.gz`, for example from <https://ossci-datasets.s3.amazonaws.com/mnist/>) in `data/mnist/`. Then run these commands.
+**The figures from the logs**
 
 ```
 pip install -r requirements.txt
 cd code
-python run_queue.py ../queues/toy_fig2.txt --minutes 60   # Figure 2: 3 seeds with 5 and 10 clients
-python make_figures.py                                    # writes figures/ and results/summary.json
+python make_figures.py   # writes figures/ and results/summary.json
 ```
-
-`run_queue.py` skips finished runs and resumes a paused one, so run it again to continue. `python toy_mnist.py --help` lists the options, namely the methods, learning rates, partial participation, server momentum, FedProx and privacy.
-
-**Unit tests.** Run `python -m pytest tests`.
 
 ## Reference
 

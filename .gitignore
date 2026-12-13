@@ -3,7 +3,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# MNIST files (download them, see README), checkpoints of unfinished runs, temporary files
+# downloaded data, checkpoints of unfinished runs, temporary files
 data/
 *.ckpt.pt
 *.tmp
