@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds RoLoRA_final_colab.ipynb, the notebook for the next runs of the final report: the code of rolora_colab.py
+"""Builds RoLoRA_final_colab.ipynb, the notebook for the last runs of the final report: the code of rolora_colab.py
 with its own title, its own RUN, a first text cell that lists the runs, and the experiment sections of LATER moved
 after the other experiments. Colab runs the cells from top to bottom whatever the order of RUN, so the move is what
 makes the new experiments train before the extra seeds. It is built and checked like RoLoRA_colab.ipynb: a text cell
@@ -23,14 +23,11 @@ MAX_DEFINITIONS = 6
 LATER = ('rte_partial', 'mnli_partial', 'dp_try', 'mnli_dirichlet', 'rte_table1', 'mrpc_table1',
          'mnli_table1')   # moved, in this order, before the rank-1 cell
 LEFT = [  # (entry, what it trains, hours on a T4), in the order the cells train them
-    ('check', 'a quick test of every part, the trained classifier head included (it runs again at every *Run '
-              'all*)', '4 min'),
-    ('rte_head', '20 clients that also train the classifier head, seed 0 (3 runs)', '1.5 h'),
-    ('rte_rounds', '20 clients with 150 rounds instead of 30, seed 0 (3 runs)', '7 h'),
-    ('mnli_lr', '50 clients at the next learning rate of the grid, seed 0 (3 runs)', '5 h'),
-    ('rte_partial', 'FedAvg-LoRA with server momentum, 50 clients that join with probability 1, 0.5 or 0.2, seed 0 '
-                    "(3 runs, the other runs of `rte_partial` are done and skipped)", '1.5 h'),
-    ('mnli_table1', "seeds 1 and 2 of MNLI's Table 1 (18 runs)", '31 h'),
+    ('rte_partial', 'seeds 1 and 2 of RTE with 50 clients that join with probability 1, 0.5 or 0.2, with and without '
+                    'server momentum (24 runs, the seed-0 runs and the 6 shared with Table 1 are done and skipped)', '12 h'),
+    ('mnli_partial', 'the same on MNLI (24 runs)', '40 h'),
+    ('dp_try', 'RoLoRA with privacy for seeds 1 and 2, and on MNLI the runs with clipping alone for every seed (7 runs)',
+               '10 h'),
 ]
 RUN = [entry for entry, _, _ in LEFT]
 INTRO_OLD = """\
@@ -43,7 +40,7 @@ INTRO_NEW = """\
 # RoLoRA: the runs for the final report
 Fariz Ibadov and Egemen Ayraç, Sabancı University, Scalable Learning Systems (project 9). The code of our notebook
 `RoLoRA_colab.ipynb` (the paper's MNIST toy model, RoBERTa-Large with LoRA on RTE, MRPC and MNLI in federated
-learning with FedAvg-LoRA, FFA-LoRA and RoLoRA, and our extensions), set up for the next runs of the final report.
+learning with FedAvg-LoRA, FFA-LoRA and RoLoRA, and our extensions), set up for the last runs of the final report.
 Its experiment cells are in another order, so that the new experiments train before the extra seeds. It saves to the
 same `OUT_DIR`, so the runs that have finished there are skipped.
 """
@@ -56,21 +53,21 @@ check, the benchmark, tuning and seed 0 of Table 1 for RTE, MRPC and MNLI, and t
 `RoLoRA_final_colab.ipynb` is this notebook set up for the next runs of the final report, these included.
 """
 PRESET_NEW = (
-    "`RUN` below holds the 30 runs of the final report that are still missing, about 46 hours on a T4, and they train\n"
-    "in this order. Keep `RUN`, `SEEDS` and `EXTRA_SEEDS` as they are when you run all again. The other runs of the\n"
-    "final report have finished, and their logs are in `results/final` of the repository.\n\n"
+    "`RUN` and `EXTRA_SEEDS` below hold the last 55 runs of the final report, the extra seeds of our extensions on\n"
+    "RoBERTa-Large (about 62 hours on a T4), and they train in this order. All of them have finished, and their logs\n"
+    "are in `results/final` of the repository. Keep `RUN`, `SEEDS` and `EXTRA_SEEDS` as they are when you run all again.\n\n"
     "| entry | what it trains | time on a T4 |\n|:--|:--|--:|\n"
     + ''.join(f'| `{entry}` | {what} | {hours} |\n' for entry, what, hours in LEFT)
     + """
-The check comes first, since it also tests the code for the trained classifier head. Then come the three tests of
-why our runs with 20 and 50 clients do not learn that are still missing (`rte_head`, `rte_rounds` and `mnli_lr`),
-FedAvg-LoRA with server momentum under partial participation, and last the extra seeds of MNLI's Table 1. If time or
-compute units run out during `mnli_table1`, stop there, since every finished run is saved. `mnli_partial` (about 20
-hours) is left out. The draft's runs (the check, the benchmark, the toy model, tuning and seed 0 of Table 1 for RTE,
-MRPC and MNLI, and the rank-1 simulation) are done.
+Partial participation comes first, so the privacy runs on RTE find the run with 20% participation and the same seed
+whose median update norm sets their clip. The three toy runs with record-level clipping alone belong to the toy model's
+runs (`toy`). The earlier runs of the final report (the check, the tests of why our runs with 20 and 50 clients do not
+learn, FedAvg-LoRA with server momentum under partial participation and seeds 1 and 2 of MNLI's Table 1) and the
+draft's runs are done.
 """)
 RUN_OLD = "RUN = ['rte_table1', 'mrpc_table1']\n"
 RUN_NEW = 'RUN = [' + ', '.join(map(repr, RUN)) + ']\n'
+SEEDS_OLD, SEEDS_NEW = 'EXTRA_SEEDS = [0]\n', 'EXTRA_SEEDS = [0, 1, 2]\n'
 
 
 def as_comments(text):
@@ -102,7 +99,8 @@ def final_source(src):
     """rolora_colab.py with the final notebook's texts and RUN (each old text must occur exactly once), the sections of
     LATER moved and the '### n.' titles numbered again in their new order."""
     for old, new in ((as_comments(INTRO_OLD), as_comments(INTRO_NEW)), (HOW_OLD, HOW_NEW),
-                     (as_comments(PRESET_OLD), as_comments(PRESET_NEW)), (RUN_OLD, RUN_NEW)):
+                     (as_comments(PRESET_OLD), as_comments(PRESET_NEW)), (RUN_OLD, RUN_NEW),
+                     (SEEDS_OLD, SEEDS_NEW)):
         if src.count(old) != 1:
             raise AssertionError(f'{SOURCE} holds this text {src.count(old)} times, not once:\n{old}')
         src = src.replace(old, new)

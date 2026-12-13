@@ -402,6 +402,13 @@ def fig_toy_privacy(form='grid'):
     runs = load('toy_colab/dp_p20_s*.json')
     if not runs:
         return
+    clips = {r['seed']: r for r in load('toy_colab/clip_p20_s*.json')}
+    for r in runs:  # record-level clipping without noise ran later with the same seeds; its runs without privacy
+        c = clips.get(r['seed'])  # repeat these to within 0.01 points, so its clipping-only runs join this figure
+        if c:
+            extra = [k for k, cfg in enumerate(c['configs']) if cfg['rdp_clip'] and not cfg['rdp_z']]
+            r['configs'] = r['configs'] + [c['configs'][k] for k in extra]
+            r['test'] = [row + [crow[k] for k in extra] for row, crow in zip(r['test'], c['test'])]
     r0 = runs[0]
     cfgs = r0['configs']
     keys = [(c['method'], 'client' if c['cdp_clip'] else 'record' if c['rdp_clip'] else 'none',

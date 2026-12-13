@@ -31,15 +31,15 @@
 # |:--|:--|--:|
 # | `check` | a quick test of every part; run it first | 3 min |
 # | `bench` | time per training step with each speed-up (measured once per type of GPU) | 15 min |
-# | `toy` | the 28 runs of the MNIST toy model | 1 h |
+# | `toy` | the 31 runs of the MNIST toy model | 1 h |
 # | `rank1` | the rank-1 simulation (no GPU needed) | seconds |
 # | `rte_tune` | RTE learning-rate tuning (24 short runs) | 7 h |
 # | `rte_table1` | RTE with 50, 20 and 3 clients, the paper's Table 1 (9 runs per seed) | 5 h per seed |
 # | `mrpc_tune`, `mrpc_table1` | MRPC, our new dataset (9 runs; 9 runs per seed) | 2 h; 3.5 h per seed |
 # | `mnli_tune`, `mnli_table1` | MNLI (9 runs; 9 runs per seed) | 9 h; 16 h per seed |
 # | `mnli_dirichlet` | MNLI over 10 clients with a Dirichlet split (3 runs per seed) | 5 h per seed |
-# | `rte_partial`, `mnli_partial` | partial participation (RTE: 15 runs per seed; MNLI: 15 runs, seed 0) | 6 h per seed; 20 h |
-# | `dp_try` | differential privacy on RTE and MNLI | 3-4 h |
+# | `rte_partial`, `mnli_partial` | partial participation (15 runs per seed each) | 6 h; 20 h per seed |
+# | `dp_try` | differential privacy on RTE and MNLI, and clipping alone on MNLI (4 runs per seed) | 4.5 h per seed |
 # | `rte_head` | RTE with 20 clients that also train the classifier head (3 runs per seed) | 1.5 h per seed |
 # | `rte_steps` | RTE with 20 clients and 70 local steps per round instead of 20 (3 runs per seed) | 5 h per seed |
 # | `rte_rounds` | RTE with 20 clients and 150 rounds instead of 30 (3 runs per seed) | 7 h per seed |
@@ -50,14 +50,14 @@
 # check, the benchmark, tuning and seed 0 of Table 1 for RTE, MRPC and MNLI, and the rank-1 simulation) are done.
 # `RoLoRA_final_colab.ipynb` is this notebook set up for the next runs of the final report, these included.
 #
-# `SEEDS` sets the seeds of the RoBERTa-Large runs in Table 1, and `EXTRA_SEEDS` those of the Dirichlet split, RTE
-# partial participation, `rte_head`, `rte_steps`, `rte_rounds` and `mnli_lr`. `[0]` gives one result for every
+# `SEEDS` sets the seeds of the RoBERTa-Large runs in Table 1, and `EXTRA_SEEDS` those of the Dirichlet split,
+# partial participation, `dp_try`, `rte_head`, `rte_steps`, `rte_rounds` and `mnli_lr`. `[0]` gives one result for every
 # setting, enough for the draft; `[0, 1, 2]` gives three: the runs that have finished are skipped, so only seeds 1 and
 # 2 run. The GLUE entries after `rte_tune` use the learning rates it chose, so run `rte_tune` before them, and
 # `mnli_tune` before `mnli_dirichlet`, `mnli_partial`, `dp_try` and `mnli_lr`. `HOURS` pauses the runs after that many
 # hours (0 means no limit). The speed settings (`PRECISION`: fp16 on a T4; `ATTENTION`: fused attention; `PADDING`:
-# each batch padded to its longest example; `LAYER_CACHE`: the frozen lower layers computed once when they fit) are the
-# ones `bench` compares. `DATA_DIR` holds the downloaded data (empty means `/content/rolora_cache`).
+# each batch padded to its longest example; `LAYER_CACHE`: the frozen lower layers computed once when they fit, never
+# for MNLI) are the ones `bench` compares. `DATA_DIR` holds the downloaded data (empty means `/content/rolora_cache`).
 
 # %% run
 RUN = ['rte_table1', 'mrpc_table1']
@@ -159,7 +159,8 @@ if 'check' in RUN:
 #
 # ### 4. Toy model: settings and runs
 # Every toy run of our report, by name: learning-rate sweeps over the paper's grid, Figure 2 at the chosen rates with
-# three seeds, rates above the grid, partial participation with 50 clients, and differential privacy. A configuration
+# three seeds, rates above the grid, partial participation with 50 clients, differential privacy, and record-level
+# clipping without noise, with the same runs without privacy beside it. A configuration
 # is written `method:learning rate`, plus options: server momentum (`mom`, with server learning rate `slr`), FedProx
 # (`prox`), and client-level (`cdp=clip/noise`) or record-level (`rdp=clip/noise`) privacy. `rolora_block2` trains B
 # for two rounds, then A for two.
@@ -186,6 +187,7 @@ PP = ['fedavg:0.1', 'ffa:0.1', 'rolora:0.1', 'rolora_block2:0.1', 'rolora:0.1:mo
 TOY_DP = (['fedavg:0.1', 'ffa:0.1', 'rolora:0.1']
           + [f'{m}:0.1:cdp={clip}/{z}' for clip in ('0.1', '1') for z in range(4) for m in ('fedavg', 'ffa', 'rolora')]
           + [f'{m}:0.1:rdp=1/{z}' for z in (1, 2, 3) for m in ('fedavg', 'ffa', 'rolora')])
+TOY_CLIP = ['fedavg:0.1', 'ffa:0.1', 'rolora:0.1'] + [f'{m}:0.1:rdp=1/0' for m in ('fedavg', 'ffa', 'rolora')]
 
 TOY_RUN = dict(clients=10, seed=0, rounds=100, participation=1.0, eval_every=1)
 TOY_RUNS = {}
@@ -200,6 +202,8 @@ TOY_RUNS.update({f'high_c{c}_s{seed}': dict(TOY_RUN, clients=c, seed=seed, confi
                  for seed in (1, 2) for c in (5, 10)})
 TOY_RUNS.update({f'dp_p20_s{seed}': dict(TOY_RUN, clients=50, seed=seed, participation=0.2, rounds=500, eval_every=5,
                                          configs=TOY_DP) for seed in (0, 1, 2)})
+TOY_RUNS.update({f'clip_p20_s{seed}': dict(TOY_RUN, clients=50, seed=seed, participation=0.2, rounds=500, eval_every=5,
+                                           configs=TOY_CLIP) for seed in (0, 1, 2)})
 CHECK_TOY = dict(TOY_RUN, clients=5, rounds=3, participation=0.6,
                  configs=['fedavg:0.05', 'ffa:0.1', 'rolora:0.05', 'rolora_block2:0.05', 'rolora:0.05:mom=0.9:slr=0.1',
                           'fedavg:0.05:prox=0.1', 'rolora:0.05:cdp=1/0.5', 'rolora:0.05:rdp=1/0.5'])
@@ -570,7 +574,8 @@ def epsilon(q, sigma, steps, delta=DELTA):
 # classifier head too (kept in 32 bits, so that a run can train it), and adds LoRA. When it fits in GPU memory, it computes the output of the frozen lower layers once
 # for every example and keeps only the top layers, after checking that the top layer then gives the same output as the
 # full model (the random head is left out of this test). `logits_of(lab, part, idx)` runs the model on a batch, padded
-# to its longest example.
+# to its longest example. MNLI never uses this cache: it does not fit on a T4, and leaving it out on larger GPUs too
+# keeps MNLI's runs the same on every GPU.
 
 # %%
 def load_task(task, precision=PRECISION, attention=ATTENTION, padding=PADDING, layer_cache=LAYER_CACHE):
@@ -637,7 +642,9 @@ def load_task(task, precision=PRECISION, attention=ATTENTION, padding=PADDING, l
     first = cfg['layers'][0]
     need = (int(data['train']['lengths'].sum() + data['test']['lengths'].sum()) * model.config.hidden_size
             * (2 if amp is not None else 4))
-    if layer_cache == 'auto' and device.type == 'cuda' and need > 0.35 * torch.cuda.mem_get_info()[0]:
+    if layer_cache == 'auto' and device.type == 'cuda' and task == 'mnli':
+        print('  frozen-layer cache: off for MNLI, as on a T4, where it would not fit, so every step runs all layers')
+    elif layer_cache == 'auto' and device.type == 'cuda' and need > 0.35 * torch.cuda.mem_get_info()[0]:
         print(f'  frozen-layer cache: {need / 2 ** 30:.1f} GB would not fit, so every step runs all layers')
     elif layer_cache == 'on' or layer_cache == 'auto' and device.type == 'cuda':
         t = time.time()
@@ -1471,31 +1478,34 @@ rte_partial_results = train_runs('rte_partial', rte_partial)
 
 # %% [markdown]
 # ### 22. Partial participation: MNLI
-# `mnli_partial`: the same on MNLI with seed 0 (15 runs); its runs where every client joins, without momentum, are the
-# 50-client runs of MNLI's Table 1.
+# `mnli_partial`: the same on MNLI for each seed in `EXTRA_SEEDS` (15 runs per seed); its runs where every client
+# joins, without momentum, are the 50-client runs of MNLI's Table 1.
 
 # %% run
-mnli_partial = [dict(SPEC, task='mnli', clients=50, method=m, lr=mnli_lrs[m], p=p, **extra)
-                for p in (1.0, 0.5, 0.2) for m, extra in partial_methods] if mnli_lrs else []
+mnli_partial = [dict(SPEC, task='mnli', clients=50, method=m, lr=mnli_lrs[m], seed=seed, p=p, **extra)
+                for seed in EXTRA_SEEDS for p in (1.0, 0.5, 0.2) for m, extra in partial_methods] if mnli_lrs else []
 mnli_partial_results = train_runs('mnli_partial', mnli_partial)
 
 
 # %% [markdown]
 # ### 23. Differential privacy
-# `dp_try`: RoLoRA on RTE with client-level privacy (DP-FedAvg: 20% of 50 clients per round, noise multiplier 1,
-# clipped at the median update size of the same run without noise, which runs first), and on MNLI with record-level
-# privacy (DP-SGD: clip 1, noise multiplier 1). The toy model's privacy runs are part of `toy`.
+# `dp_try`: for each seed in `EXTRA_SEEDS`, RoLoRA on RTE with client-level privacy (DP-FedAvg: 20% of 50 clients per
+# round, noise multiplier 1, clipped at the median update size of the same run without noise, which runs first), and
+# on MNLI with record-level privacy (DP-SGD: clip 1, noise multiplier 1) and with the same clipping but no noise. The
+# toy model's privacy runs are part of `toy`.
 
 # %% run
 dp_try = []
 if rte_lrs:
-    dp_base = dict(SPEC, task='rte', clients=50, method='rolora', lr=rte_lrs['rolora'], p=0.2)
-    base = train_runs('dp_try', [dp_base])[0]
-    dp_try.append(dp_base)
-    if base:
-        dp_try.append(dict(dp_base, cdp=[float(f'{float(np.median(base["client_norm"])):.2g}'), 1.0]))
+    for seed in EXTRA_SEEDS:
+        dp_base = dict(SPEC, task='rte', clients=50, method='rolora', lr=rte_lrs['rolora'], seed=seed, p=0.2)
+        base = train_runs('dp_try', [dp_base])[0]
+        dp_try.append(dp_base)
+        if base:
+            dp_try.append(dict(dp_base, cdp=[float(f'{float(np.median(base["client_norm"])):.2g}'), 1.0]))
 if mnli_lrs:
-    dp_try.append(dict(SPEC, task='mnli', clients=50, method='rolora', lr=mnli_lrs['rolora'], p=0.2, rdp=[1.0, 1.0]))
+    dp_try += [dict(SPEC, task='mnli', clients=50, method='rolora', lr=mnli_lrs['rolora'], seed=seed, p=0.2,
+                    rdp=[1.0, noise]) for seed in EXTRA_SEEDS for noise in (1.0, 0.0)]
 elif rte_lrs:
     print('dp_try: the record-level MNLI run waits for the MNLI learning rates (mnli_tune)')
 dp_try_results = train_runs('dp_try', dp_try)

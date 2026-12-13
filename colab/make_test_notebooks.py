@@ -42,8 +42,9 @@ TESTS = [
      'the time of one training step on RTE, MRPC and MNLI as each technique is added: mixed precision, fused '
      'attention, dynamic padding and the frozen-layer cache', 'Section 5.4, Table 6 and Appendix G', '15 min', [0], ()),
     ('toy', '03_toy', 'MNIST toy model',
-     "the 28 runs of the paper's MNIST toy model: learning-rate sweeps, Figure 2 with three seeds, rates above the "
-     'grid, partial participation with 50 clients and its fixes, and differential privacy',
+     "the 31 runs of the paper's MNIST toy model: learning-rate sweeps, Figure 2 with three seeds, rates above the "
+     'grid, partial participation with 50 clients and its fixes, and differential privacy, with record-level clipping '
+     'alone in the last three runs',
      'Sections 4.1, 5.1 and 5.2, Figures 1, 3 and 4, Tables 2, 5 and 11', '1 h', [0], ()),
     ('rank1', '04_rank1', 'Rank-1 model under partial participation',
      "a simulation of the paper's Algorithm 2 on the rank-1 model with 50 clients, where the b-step and the a-step "
@@ -63,24 +64,27 @@ TESTS = [
     ('mnli_tune', '09_mnli_tune', 'MNLI: learning-rate tuning',
      "RTE's chosen rate and its two neighbours for each method on MNLI (9 runs)", 'Appendix A', '9 h', [0], ('rte',)),
     ('mnli_table1', '10_mnli_table1', "MNLI: the paper's Table 1",
-     'MNLI with 3, 20 and 50 clients and the same total training (9 runs per seed). We ran seed 0; `SEEDS = [0, 1, '
-     '2]` adds seeds 1 and 2 (18 more runs, about 31 hours)', 'Section 4.2 and Table 3', '16 h per seed', [0],
+     'MNLI with 3, 20 and 50 clients and the same total training (9 runs per seed). We ran seeds 1 and 2 on an '
+     'A100', 'Section 4.2 and Table 3', '16 h per seed', [0, 1, 2],
      ('rte', 'mnli')),
     ('mnli_dirichlet', '11_mnli_dirichlet', "MNLI with a Dirichlet split: the paper's Table 2",
      'MNLI over 10 clients whose labels follow a Dirichlet(0.5) split, 150 rounds (3 runs per seed)',
      'Section 4.3 and Table 4', '5 h per seed', [0], ('rte', 'mnli')),
     ('rte_partial', '12_rte_partial', 'RTE with partial participation',
      '50 clients that each join a round with probability 1, 0.5 or 0.2, for the three methods and for RoLoRA and '
-     'FedAvg-LoRA with server momentum (15 runs per seed, 3 of them shared with Table 1)',
-     'Section 5.1, Appendix E and Table 10', '6 h per seed', [0], ('rte',)),
+     'FedAvg-LoRA with server momentum (15 runs per seed, 3 of them shared with Table 1). We ran seeds 1 and 2 on an '
+     'A100', 'Section 5.1, Appendix E and Table 10', '6 h per seed', [0], ('rte',)),
     ('mnli_partial', '13_mnli_partial', 'MNLI with partial participation',
      '50 MNLI clients that each join a round with probability 1, 0.5 or 0.2, for the three methods and for RoLoRA and '
-     'FedAvg-LoRA with server momentum (15 runs per seed, 3 of them shared with Table 1). We ran its 12 new runs on an '
-     'A100, where they took about 5 hours', 'Section 5.1, Appendix E and Table 10', '20 h per seed', [0], ('rte', 'mnli')),
+     'FedAvg-LoRA with server momentum (15 runs per seed, 3 of them shared with Table 1). We ran its new runs on an '
+     'A100, where they took about 5 hours per seed', 'Section 5.1, Appendix E and Table 10', '20 h per seed', [0],
+     ('rte', 'mnli')),
     ('dp_try', '14_dp', 'Differential privacy on RoBERTa-Large',
      'RoLoRA with 50 clients and 20% participation, with client-level privacy on RTE (DP-FedAvg, clipped at the '
-     'median update norm of the same run without noise) and record-level privacy on MNLI (DP-SGD)',
-     'Section 5.2, Appendix E and Table 12', '3 to 4 h', [0], ('rte', 'mnli')),
+     'median update norm of the same run without noise) and record-level privacy on MNLI (DP-SGD), on MNLI also with '
+     'the same clipping but no noise (4 runs per seed, 1 of them shared with RTE with partial participation). We ran '
+     'seeds 1 and 2 and the MNLI runs without noise on an L4', 'Section 5.2, Appendix E and Table 12',
+     '4.5 h per seed', [0], ('rte', 'mnli')),
     ('rte_head', '15_rte_head', 'RTE with a trained classifier head',
      'RTE with 20 clients as in Table 1, but every client also trains the classifier head and the server averages it '
      '(3 runs per seed)', 'Section 4.4, Appendix D and Table 9', '1.5 h per seed', [0], ('rte',)),
@@ -102,9 +106,10 @@ SETTINGS_TEXT = """\
 the other RoBERTa-Large tests. `OUT_DIR` is the results folder on Google Drive, shared by all our notebooks, so runs
 that have finished there are skipped. `HOURS` pauses the runs after that many hours (0 means no limit). The speed
 settings (`PRECISION`: fp16 on a T4; `ATTENTION`: fused attention; `PADDING`: each batch padded to its longest example;
-`LAYER_CACHE`: the frozen lower layers computed once when they fit) are the ones the benchmark compares. `DATA_DIR`
-holds the downloaded data (empty means `/content/rolora_cache`)."""
-RUN_OLD = "RUN = ['rte_table1', 'mrpc_table1']\nSEEDS = [0, 1, 2]\n"
+`LAYER_CACHE`: the frozen lower layers computed once when they fit, never for MNLI) are the ones the benchmark
+compares. `DATA_DIR` holds the downloaded data (empty means `/content/rolora_cache`)."""
+RUN_OLD = "RUN = ['rte_table1', 'mrpc_table1']\nSEEDS = [0, 1, 2]\nEXTRA_SEEDS = [0]\n"
+EXTRA = {'rte_partial': [0, 1, 2], 'mnli_partial': [0, 1, 2], 'dp_try': [0, 1, 2]}   # the tests we ran with three seeds
 
 
 def logs():
@@ -292,7 +297,7 @@ def pick(sections, entry):
 def settings_code(code, entry, seeds):
     if code.count(RUN_OLD) != 1:
         raise AssertionError('the settings cell changed')
-    return code.replace(RUN_OLD, f"RUN = ['{entry}']\nSEEDS = {seeds}\n")
+    return code.replace(RUN_OLD, f"RUN = ['{entry}']\nSEEDS = {seeds}\nEXTRA_SEEDS = {EXTRA.get(entry, [0])}\n")
 
 
 def build(test, number, src, runs):
