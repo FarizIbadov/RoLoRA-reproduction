@@ -68,35 +68,38 @@ TESTS = [
      'A100', 'Section 4.2 and Table 3', '16 h per seed', [0, 1, 2],
      ('rte', 'mnli')),
     ('mnli_dirichlet', '11_mnli_dirichlet', "MNLI with a Dirichlet split: the paper's Table 2",
-     'MNLI over 10 clients whose labels follow a Dirichlet(0.5) split, 150 rounds (3 runs per seed)',
-     'Section 4.3 and Table 4', '5 h per seed', [0], ('rte', 'mnli')),
+     'MNLI over 10 clients whose labels follow a Dirichlet(0.5) split, 150 rounds, with RoLoRA also at the next '
+     'smaller rate of the grid (4 runs per seed). We ran seed 0 on a T4 and repeated it on an L4, and ran seeds 1 and '
+     '2 and RoLoRA at the smaller rate on an L4', 'Section 4.3 and Table 4', '7 h per seed', [0], ('rte', 'mnli')),
     ('rte_partial', '12_rte_partial', 'RTE with partial participation',
      '50 clients that each join a round with probability 1, 0.5 or 0.2, for the three methods and for RoLoRA and '
      'FedAvg-LoRA with server momentum (15 runs per seed, 3 of them shared with Table 1). We ran seeds 1 and 2 on an '
-     'A100', 'Section 5.1, Appendix E and Table 10', '6 h per seed', [0], ('rte',)),
+     'A100', 'Section 5.1, Appendix E and Table 11', '6 h per seed', [0], ('rte',)),
     ('mnli_partial', '13_mnli_partial', 'MNLI with partial participation',
      '50 MNLI clients that each join a round with probability 1, 0.5 or 0.2, for the three methods and for RoLoRA and '
      'FedAvg-LoRA with server momentum (15 runs per seed, 3 of them shared with Table 1). We ran its new runs on an '
-     'A100, where they took about 5 hours per seed', 'Section 5.1, Appendix E and Table 10', '20 h per seed', [0],
+     'A100, where they took about 5 hours per seed', 'Section 5.1, Appendix E and Table 11', '20 h per seed', [0],
      ('rte', 'mnli')),
     ('dp_try', '14_dp', 'Differential privacy on RoBERTa-Large',
      'RoLoRA with 50 clients and 20% participation, with client-level privacy on RTE (DP-FedAvg, clipped at the '
      'median update norm of the same run without noise) and record-level privacy on MNLI (DP-SGD), on MNLI also with '
-     'the same clipping but no noise (4 runs per seed, 1 of them shared with RTE with partial participation). We ran '
-     'seeds 1 and 2 and the MNLI runs without noise on an L4', 'Section 5.2, Appendix E and Table 12',
-     '4.5 h per seed', [0], ('rte', 'mnli')),
+     'the same clipping but no noise, and FedAvg-LoRA and FFA-LoRA with the same record-level privacy on MNLI (6 runs '
+     'per seed, 1 of them shared with RTE with partial participation). We ran seeds 1 and 2, the MNLI runs without '
+     'noise, the runs of FedAvg-LoRA and FFA-LoRA and a repeat of RoLoRA\'s seed 0 on MNLI on an L4',
+     'Section 5.2, Appendix E and Table 13', '8 h per seed', [0], ('rte', 'mnli')),
     ('rte_head', '15_rte_head', 'RTE with a trained classifier head',
      'RTE with 20 clients as in Table 1, but every client also trains the classifier head and the server averages it '
-     '(3 runs per seed)', 'Section 4.4, Appendix D and Table 9', '1.5 h per seed', [0], ('rte',)),
+     '(3 runs per seed)', 'Section 4.4, Appendix D and Table 10', '1.5 h per seed', [0], ('rte',)),
     ('rte_steps', '16_rte_steps', 'RTE with 70 local steps per round',
      'RTE with 20 clients and 70 local steps per round instead of 20, reading the paper\'s "20 epochs" literally '
-     '(3 runs per seed)', 'Section 4.4, Appendix D and Table 9', '5 h per seed', [0], ('rte',)),
+     '(3 runs per seed)', 'Section 4.4, Appendix D and Table 10', '5 h per seed', [0], ('rte',)),
     ('rte_rounds', '17_rte_rounds', 'RTE with 150 rounds',
-     'RTE with 20 clients and 150 rounds instead of 30 (3 runs per seed)', 'Section 4.4, Appendix D and Table 9', '7 h per seed', [0],
+     'RTE with 20 clients and 150 rounds instead of 30 (3 runs per seed). We ran RoLoRA on an A100 and repeated it on '
+     'a T4', 'Section 4.4, Appendix D and Table 10', '7 h per seed', [0],
      ('rte',)),
     ('mnli_lr', '18_mnli_lr', 'MNLI with a larger learning rate',
      'MNLI with 50 clients as in Table 1, at the next rate of the grid above the tuned one (3 runs per seed)',
-     'Section 4.4, Appendix D and Table 9', '5 h per seed', [0], ('rte', 'mnli')),
+     'Section 4.4, Appendix D and Table 10', '5 h per seed', [0], ('rte', 'mnli')),
 ]
 TARGET = {'check': 'CHECK_RUNS = ', 'bench': 'BENCH_VARIANTS = ', 'toy': 'toy_todo = ', 'rank1': 'RANK1 = dict('}
 ALSO = {'check': ('TOY_D, TOY_R', "mnist_dir = ", 'toy_todo = ')}   # the check reads the file the toy cells write
@@ -109,13 +112,14 @@ settings (`PRECISION`: fp16 on a T4; `ATTENTION`: fused attention; `PADDING`: ea
 `LAYER_CACHE`: the frozen lower layers computed once when they fit, never for MNLI) are the ones the benchmark
 compares. `DATA_DIR` holds the downloaded data (empty means `/content/rolora_cache`)."""
 RUN_OLD = "RUN = ['rte_table1', 'mrpc_table1']\nSEEDS = [0, 1, 2]\nEXTRA_SEEDS = [0]\n"
-EXTRA = {'rte_partial': [0, 1, 2], 'mnli_partial': [0, 1, 2], 'dp_try': [0, 1, 2]}   # the tests we ran with three seeds
+EXTRA = {'mnli_dirichlet': [0, 1, 2], 'rte_partial': [0, 1, 2], 'mnli_partial': [0, 1, 2], 'dp_try': [0, 1, 2]}   # the tests we ran with three seeds
 
 
 def logs():
-    """Every RoBERTa-Large log by run name, the later folder winning: glue, then lr_fix/glue, then final/glue."""
+    """Every RoBERTa-Large log by run name, the later folder winning: glue, then lr_fix/glue, then final/glue. The
+    repeats on another GPU in gpu_check have their own names."""
     runs = {}
-    for folder in ('glue', 'lr_fix/glue', 'final/glue'):
+    for folder in ('glue', 'lr_fix/glue', 'final/glue', 'gpu_check'):
         for path in sorted(glob.glob(os.path.join(RESULTS, folder, '*.json'))):
             with open(path) as f:
                 d = json.load(f)
@@ -164,8 +168,11 @@ def glue_table(entry, runs):
         out.append(f'| `{d["name"]}` | {s["clients"]} | {s["method"]} | {s["lr"]:g} | {s["seed"]} | {d["rounds"]} | '
                    f'{d["final_test"]:.2f} | {d["seconds"] / 60:.0f} | {gpu} |')
     folders = sorted({d['folder'] for d in rows})
+    repeat = (' A name with `tagl4` or `tagt4` repeats a seed-0 run on an L4 or a T4, and the report uses the repeat, '
+              'so that each table compares runs on one GPU type.' if 'results/gpu_check' in folders else '')
     return ('\n'.join(out) + f'\n\nThe test accuracy is after the last round. The logs are in '
-            + ' and '.join(f'`{f}`' for f in folders) + ' of the repository.')
+            + ', '.join(f'`{f}`' for f in folders[:-1]) + (' and ' if len(folders) > 1 else '')
+            + f'`{folders[-1]}` of the repository.' + repeat)
 
 
 def toy_table():

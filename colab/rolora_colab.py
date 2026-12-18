@@ -37,9 +37,9 @@
 # | `rte_table1` | RTE with 50, 20 and 3 clients, the paper's Table 1 (9 runs per seed) | 5 h per seed |
 # | `mrpc_tune`, `mrpc_table1` | MRPC, our new dataset (9 runs; 9 runs per seed) | 2 h; 3.5 h per seed |
 # | `mnli_tune`, `mnli_table1` | MNLI (9 runs; 9 runs per seed) | 9 h; 16 h per seed |
-# | `mnli_dirichlet` | MNLI over 10 clients with a Dirichlet split (3 runs per seed) | 5 h per seed |
+# | `mnli_dirichlet` | MNLI over 10 clients with a Dirichlet split (4 runs per seed) | 7 h per seed |
 # | `rte_partial`, `mnli_partial` | partial participation (15 runs per seed each) | 6 h; 20 h per seed |
-# | `dp_try` | differential privacy on RTE and MNLI, and clipping alone on MNLI (4 runs per seed) | 4.5 h per seed |
+# | `dp_try` | differential privacy on RTE and MNLI, and clipping alone on MNLI (6 runs per seed) | 8 h per seed |
 # | `rte_head` | RTE with 20 clients that also train the classifier head (3 runs per seed) | 1.5 h per seed |
 # | `rte_steps` | RTE with 20 clients and 70 local steps per round instead of 20 (3 runs per seed) | 5 h per seed |
 # | `rte_rounds` | RTE with 20 clients and 150 rounds instead of 30 (3 runs per seed) | 7 h per seed |
@@ -1453,11 +1453,14 @@ mnli_table1_results = train_runs('mnli_table1', mnli_table1)
 # %% [markdown]
 # ### 20. MNLI: Dirichlet split
 # `mnli_dirichlet`: 10 clients whose labels follow a Dirichlet(0.5) distribution, for each seed in `EXTRA_SEEDS` (the
-# paper's Table 2, 3 runs per seed).
+# paper's Table 2). RoLoRA is unstable at its tuned rate with this split, so it also runs at the next smaller rate of
+# the grid (4 runs per seed).
 
 # %% run
-mnli_dirichlet = [dict(SPEC, task='mnli', clients=10, method=m, lr=mnli_lrs[m], seed=seed, split='dir0.5')
-                  for seed in EXTRA_SEEDS for m in METHODS] if mnli_lrs else []
+dirichlet_rates = ([(m, mnli_lrs[m]) for m in METHODS]
+                   + [('rolora', GLUE_LRS[GLUE_LRS.index(mnli_lrs['rolora']) - 1])]) if mnli_lrs else []
+mnli_dirichlet = [dict(SPEC, task='mnli', clients=10, method=m, lr=lr, seed=seed, split='dir0.5')
+                  for seed in EXTRA_SEEDS for m, lr in dirichlet_rates]
 mnli_dirichlet_results = train_runs('mnli_dirichlet', mnli_dirichlet)
 
 
@@ -1491,8 +1494,9 @@ mnli_partial_results = train_runs('mnli_partial', mnli_partial)
 # ### 23. Differential privacy
 # `dp_try`: for each seed in `EXTRA_SEEDS`, RoLoRA on RTE with client-level privacy (DP-FedAvg: 20% of 50 clients per
 # round, noise multiplier 1, clipped at the median update size of the same run without noise, which runs first), and
-# on MNLI with record-level privacy (DP-SGD: clip 1, noise multiplier 1) and with the same clipping but no noise. The
-# toy model's privacy runs are part of `toy`.
+# on MNLI with record-level privacy (DP-SGD: clip 1, noise multiplier 1) and with the same clipping but no noise, and
+# FedAvg-LoRA and FFA-LoRA on MNLI with the same record-level privacy (6 runs per seed). The toy model's privacy runs
+# are part of `toy`.
 
 # %% run
 dp_try = []
@@ -1506,6 +1510,8 @@ if rte_lrs:
 if mnli_lrs:
     dp_try += [dict(SPEC, task='mnli', clients=50, method='rolora', lr=mnli_lrs['rolora'], seed=seed, p=0.2,
                     rdp=[1.0, noise]) for seed in EXTRA_SEEDS for noise in (1.0, 0.0)]
+    dp_try += [dict(SPEC, task='mnli', clients=50, method=m, lr=mnli_lrs[m], seed=seed, p=0.2, rdp=[1.0, 1.0])
+               for seed in EXTRA_SEEDS for m in ('fedavg', 'ffa')]
 elif rte_lrs:
     print('dp_try: the record-level MNLI run waits for the MNLI learning rates (mnli_tune)')
 dp_try_results = train_runs('dp_try', dp_try)

@@ -26,8 +26,8 @@ LEFT = [  # (entry, what it trains, hours on a T4), in the order the cells train
     ('rte_partial', 'seeds 1 and 2 of RTE with 50 clients that join with probability 1, 0.5 or 0.2, with and without '
                     'server momentum (24 runs, the seed-0 runs and the 6 shared with Table 1 are done and skipped)', '12 h'),
     ('mnli_partial', 'the same on MNLI (24 runs)', '40 h'),
-    ('dp_try', 'RoLoRA with privacy for seeds 1 and 2, and on MNLI the runs with clipping alone for every seed (7 runs)',
-               '10 h'),
+    ('dp_try', 'RoLoRA with privacy for seeds 1 and 2, on MNLI the runs with clipping alone for every seed, and '
+               'FedAvg-LoRA and FFA-LoRA with record-level privacy on MNLI for every seed (13 runs)', '21 h'),
 ]
 RUN = [entry for entry, _, _ in LEFT]
 INTRO_OLD = """\
@@ -53,8 +53,8 @@ check, the benchmark, tuning and seed 0 of Table 1 for RTE, MRPC and MNLI, and t
 `RoLoRA_final_colab.ipynb` is this notebook set up for the next runs of the final report, these included.
 """
 PRESET_NEW = (
-    "`RUN` and `EXTRA_SEEDS` below hold the last 55 runs of the final report, the extra seeds of our extensions on\n"
-    "RoBERTa-Large (about 62 hours on a T4), and they train in this order. All of them have finished, and their logs\n"
+    "`RUN` and `EXTRA_SEEDS` below hold the last 61 runs of the final report, the extra seeds of our extensions on\n"
+    "RoBERTa-Large (about 73 hours on a T4), and they train in this order. All of them have finished, and their logs\n"
     "are in `results/final` of the repository. Keep `RUN`, `SEEDS` and `EXTRA_SEEDS` as they are when you run all again.\n\n"
     "| entry | what it trains | time on a T4 |\n|:--|:--|--:|\n"
     + ''.join(f'| `{entry}` | {what} | {hours} |\n' for entry, what, hours in LEFT)

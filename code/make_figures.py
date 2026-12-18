@@ -6,10 +6,18 @@ Usage: python make_figures.py            # writes ../figures/*.svg|png and ../re
 Each figure is drawn at the width it is printed in the report (FIG_W inches), so its text keeps the
 sizes set below, and it is saved with equal space left and right, so it sits centered on the page.
 The final report (report/main_report.md) has every figure one column wide:
-  Figure 1  toy_curves_col      toy model, accuracy over the rounds (results/toy_colab)
-  Figure 2  glue_curves_col     RoBERTa-Large, accuracy over the rounds, seed 0 (results/glue, lr_fix/glue)
-  Figure 3  toy_privacy_col     toy model with differential privacy (results/toy_colab)
-  Figure 4  toy_lr_col          toy model, accuracy for each learning rate (results/toy_colab), in the appendix
+  Figure 1   toy_curves_col     toy model, accuracy over the rounds (results/toy_colab)
+  Figure 2   toy_lr_col         toy model, accuracy for each learning rate (results/toy_colab)
+  Figure 3   glue_curves_col    RoBERTa-Large, accuracy over the rounds, seed 0 (results/glue, lr_fix/glue)
+  Figure 4   dirichlet_col      MNLI with the labels split over 10 clients (results/final/glue)
+  Figure 5   agg_error_col      FedAvg-LoRA's aggregation error (results/glue, lr_fix/glue)
+  Figure 6   one_setting_col    RTE with 20 clients, one setting changed at a time (results/final/glue)
+  Figure 7   partial_glue_col   RoBERTa-Large with partial participation (results/final/glue)
+  Figure 8   toy_privacy_col    toy model with differential privacy (results/toy_colab)
+  Figure 9   privacy_glue_col   RoLoRA on RoBERTa-Large with differential privacy (results/final/glue)
+  Figure 10  rank1_col          rank-1 simulation under partial participation (results/rank1.json)
+The extended draft (report/draft_base.md) uses these and three figures across both columns, glue_accuracy_wide,
+toy_privacy_wide and rank1_wide.
 The short draft (report/draft.md) has no figures. The earlier detailed draft (report/draft_detailed.md) uses
 toy_curves_col, glue_curves_wide (both columns wide), toy_lr_sensitivity and toy_privacy (appendix), and the
 long version (report/draft_long.md) toy_fig2_curves, toy_lr_sensitivity, glue_curves and toy_privacy, drawn
@@ -26,6 +34,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
+from matplotlib.patches import Patch  # noqa: E402
 from matplotlib.ticker import MaxNLocator, NullLocator  # noqa: E402
 from matplotlib.transforms import Bbox  # noqa: E402
 
@@ -464,6 +473,296 @@ def fig_toy_privacy(form='grid'):
         save(fig, 'toy_privacy')
 
 
+# ----------------------------------------------------------------------------- figures 4 to 7, 9 and 10
+PAPER = {('rte', 3): dict(fedavg=81.46, ffa=81.10, rolora=82.43),
+         ('rte', 20): dict(fedavg=51.87, ffa=57.16, rolora=78.82),
+         ('rte', 50): dict(fedavg=52.23, ffa=55.72, rolora=75.57),
+         ('mnli', 3): dict(fedavg=86.20, ffa=84.58, rolora=85.70),
+         ('mnli', 20): dict(fedavg=78.55, ffa=80.99, rolora=85.28),
+         ('mnli', 50): dict(fedavg=52.64, ffa=69.97, rolora=82.98),
+         ('mnli_dir', 10): dict(fedavg=81.19, ffa=75.60, rolora=82.60)}
+MAJ_LINE = dict(color='#8c8c8c', lw=0.9, ls=(0, (3, 2)))
+
+
+# Runs repeated on the GPU of the runs they are compared with (results/gpu_check). The report uses these, so that
+# the non-IID table, the MNLI privacy runs and the 150-round RTE test each come from one GPU type. The first runs
+# stay in results/final/glue, and Appendix B compares the two.
+SAME_GPU = {'mnli_c10_dir0.5_fedavg_lr0.02_s0': 'mnli_c10_dir0.5_fedavg_lr0.02_tagl4_s0',
+            'mnli_c10_dir0.5_ffa_lr0.01_s0': 'mnli_c10_dir0.5_ffa_lr0.01_tagl4_s0',
+            'mnli_c10_dir0.5_rolora_lr0.02_s0': 'mnli_c10_dir0.5_rolora_lr0.02_tagl4_s0',
+            'mnli_c50_p0.2_rolora_lr0.02_rdp1-1_s0': 'mnli_c50_p0.2_rolora_lr0.02_rdp1-1_tagl4_s0',
+            'rte_c20_rolora_lr0.01_rounds150_s0': 'rte_c20_rolora_lr0.01_rounds150_tagt4_s0'}
+
+
+def newest(name):
+    """A RoBERTa-Large run by name, wildcards allowed. A rerun in lr_fix replaces the first run, and a run in
+    SAME_GPU is replaced by its repeat on the other GPU."""
+    if name in SAME_GPU:
+        return json.load(open(os.path.join(RES, 'gpu_check', SAME_GPU[name] + '.json')))
+    for folder in ('final/glue', 'lr_fix/glue', 'glue'):
+        hits = sorted(glob.glob(os.path.join(RES, folder, name + '.json')))
+        if hits:
+            return json.load(open(hits[0]))
+    return None
+
+
+def three_seeds(name):
+    return [r['final_test'] for r in (newest(name.format(s=s)) for s in (0, 1, 2)) if r]
+
+
+def mean_std(values):
+    return float(np.mean(values)), (float(np.std(values, ddof=1)) if len(values) > 1 else 0.0)
+
+
+def rows_legend(fig, rows):
+    """A legend of several rows, each centered on its own, the first row on top."""
+    h = fig.get_size_inches()[1]
+    for i, handles in enumerate(reversed(rows)):
+        fig.legend(handles=handles, loc='lower center', ncol=len(handles), bbox_to_anchor=(0.5, 0.16 * i / h),
+                   handlelength=1.8, columnspacing=1.2, handletextpad=0.5)
+
+
+def method_lines(**kw):
+    return [Line2D([], [], color=COLOR[m], label=LABEL[m], **kw) for m in METHODS]
+
+
+def method_patches():
+    return [Patch(facecolor=COLOR[m], label=LABEL[m]) for m in METHODS]
+
+
+def paper_point():
+    return Line2D([], [], ls='', marker='D', ms=3.6, mfc='white', mec=TEXT, mew=0.9, label='paper')
+
+
+def maj_handle():
+    return Line2D([], [], label='always the most common answer', **MAJ_LINE)
+
+
+def accuracy_axis(ax, lo=0):
+    ax.set_ylim(lo, 100)
+    ax.set_yticks(range(lo, 101, 20))
+
+
+def fig_dirichlet_col():
+    """MNLI with Dirichlet(0.5) labels over 10 clients: the mean of three seeds over the rounds, RoLoRA at the rate
+    0.02 seed by seed, and the paper's final values."""
+    def curves(name):
+        runs = [newest(name.format(s=s)) for s in (0, 1, 2)]
+        return runs[0]['eval_round'], np.array([r['test'] for r in runs])
+
+    with plt.rc_context(SMALL):
+        fig, ax = plt.subplots(figsize=(COL_W, 2.3))
+        layout(fig, 1, 1, left=0.4, right=0.3, top=0.1, bottom=0.9, wgap=0)
+        ax.axhline(MAJORITY['mnli'], zorder=1, **MAJ_LINE)
+        x, high = curves('mnli_c10_dir0.5_rolora_lr0.02_s{s}')
+        for row in high:
+            ax.plot(x, row, color=COLOR['rolora'], lw=0.9, ls=(0, (1.5, 1.5)), zorder=2)
+        for m, lr in (('fedavg', 0.02), ('ffa', 0.01), ('rolora', 0.01)):
+            x, acc = curves(f'mnli_c10_dir0.5_{m}_lr{lr:g}_s{{s}}')
+            ax.plot(x, acc.mean(0), '-o', ms=2.4, color=COLOR[m], zorder=3)
+            ax.plot(154 + 5 * (m == 'rolora'), PAPER[('mnli_dir', 10)][m], marker='D', ms=4, mfc='white', mec=COLOR[m],
+                    mew=1.1, clip_on=False, zorder=4)
+        ax.set_xlim(0, 150)
+        ax.set_xticks(range(0, 151, 30))
+        accuracy_axis(ax, 20)
+        ax.set_xlabel('round')
+        ax.set_ylabel('test accuracy (%)')
+        lines = [Line2D([], [], color=COLOR[m], marker='o', ms=2.4, label=label) for m, label in
+                 (('fedavg', 'FedAvg-LoRA, 0.02'), ('ffa', 'FFA-LoRA, 0.01'), ('rolora', 'RoLoRA, 0.01'))]
+        rows_legend(fig, [lines, [Line2D([], [], color=COLOR['rolora'], lw=0.9, ls=(0, (1.5, 1.5)),
+                                         label='RoLoRA, 0.02, each seed'), paper_point()], [maj_handle()]])
+        save(fig, 'dirichlet_col')
+
+
+def fig_one_setting_col():
+    """RTE with 20 clients when one setting is changed at a time (Table 9)."""
+    groups = [('as before', ''), ('trained\nhead', '_headtrain'), ('70 local\nsteps', '_steps70'),
+              ('150\nrounds', '_rounds150')]
+    with plt.rc_context(SMALL):
+        fig, ax = plt.subplots(figsize=(COL_W, 2.3))
+        layout(fig, 1, 1, left=0.4, right=0.06, top=0.1, bottom=0.75, wgap=0)
+        ax.axhline(MAJORITY['rte'], zorder=4, **MAJ_LINE)
+        for i, (_, suffix) in enumerate(groups):
+            for j, m in enumerate(METHODS):
+                v, x = newest(f'rte_c20_{m}_lr{GLUE_LR["rte"][m]:g}{suffix}_s0')['final_test'], i + (j - 1) * 0.28
+                ax.bar(x, v, 0.26, color=COLOR[m], zorder=3)
+                ax.text(x, 3, f'{v:.0f}', ha='center', va='bottom', fontsize=6.5, color='white', zorder=5)
+                if i == 0:
+                    ax.plot(x, PAPER[('rte', 20)][m], marker='D', ms=3.6, mfc='white', mec=TEXT, mew=0.9, zorder=6)
+        ax.set_xticks(range(len(groups)), [g for g, _ in groups])
+        ax.set_xlim(-0.5, len(groups) - 0.5)
+        accuracy_axis(ax)
+        ax.set_ylabel('test accuracy (%)')
+        rows_legend(fig, [method_patches(), [paper_point(), maj_handle()]])
+        save(fig, 'one_setting_col')
+
+
+def fig_agg_error_col():
+    """FedAvg-LoRA's median aggregation error at the tuned rates and at a rate that is too large (seed 0)."""
+    runs = [(str(c), f'{t}_c{c}_fedavg_lr{GLUE_LR[t]["fedavg"]:g}_s0') for t in ('rte', 'mnli') for c in (3, 20, 50)]
+    runs.append(('20', 'rte_c20_fedavg_lr0.05_s0'))
+    xs = [0, 1, 2, 3.5, 4.5, 5.5, 7.1]
+    with plt.rc_context(SMALL):
+        fig, ax = plt.subplots(figsize=(COL_W, 1.85))
+        layout(fig, 1, 1, left=0.4, right=0.06, top=0.1, bottom=0.5, wgap=0)
+        for x, (_, name) in zip(xs, runs):
+            v = 100 * float(np.median(newest(name)['agg_err']))
+            ax.bar(x, v, 0.72, color=COLOR['fedavg'], zorder=3)
+            ax.text(x, v + 0.8, f'{v:.1f}', ha='center', va='bottom', fontsize=7)
+        ax.set_xticks(xs, [c for c, _ in runs])
+        for x, label in ((1, 'RTE, clients'), (4.5, 'MNLI, clients'), (7.1, 'RTE, rate 0.05')):
+            ax.text(x, -0.17, label, transform=ax.get_xaxis_transform(), ha='center', va='top', fontsize=7)
+        ax.set_xlim(-0.6, 7.9)
+        ax.set_ylim(0, 52)
+        ax.set_yticks(range(0, 51, 10))
+        ax.set_ylabel('error (% of the update)')
+        save(fig, 'agg_error_col')
+
+
+def fig_partial_glue_col():
+    """MNLI with 50 clients under partial participation, three seeds (Table 10). RTE is in Appendix E only, because
+    almost no RTE run leaves the plateau."""
+    series = [('fedavg', False), ('ffa', False), ('rolora', False), ('fedavg', True), ('rolora', True)]
+    with plt.rc_context(SMALL):
+        fig, ax = plt.subplots(figsize=(COL_W, 2.3))
+        layout(fig, 1, 1, left=0.4, right=0.06, top=0.1, bottom=0.85, wgap=0)
+        ax.axhline(MAJORITY['mnli'], zorder=1, **MAJ_LINE)
+        for k, (m, mom) in enumerate(series):
+            acc = [mean_std(three_seeds(f'mnli_c50{p}_{m}_lr{GLUE_LR["mnli"][m]:g}'
+                                        + ('_mom0.9_slr0.1' if mom else '') + '_s{s}')) for p in ('', '_p0.5', '_p0.2')]
+            ax.errorbar(np.arange(3) + (k - 2) * 0.05, [a for a, _ in acc], [s for _, s in acc], color=COLOR[m],
+                        ls=':' if mom else '-', marker='o', ms=3.4, mfc='white' if mom else COLOR[m], lw=1.2,
+                        elinewidth=0.8, capsize=1.8, zorder=3)
+        ax.set_xticks(range(3), ['all (30 rounds)', '50% (60)', '20% (150)'])
+        ax.set_xlim(-0.3, 2.3)
+        accuracy_axis(ax, 20)
+        ax.set_xlabel('clients that join each round')
+        ax.set_ylabel('test accuracy (%)')
+        momentum = [Line2D([], [], color=COLOR[m], ls=':', marker='o', ms=3.4, mfc='white', label=LABEL[m] + ' + mom.')
+                    for m in ('fedavg', 'rolora')]
+        rows_legend(fig, [method_lines(marker='o', ms=3.4), momentum, [maj_handle()]])
+        save(fig, 'partial_glue_col')
+
+
+def fig_privacy_glue_col():
+    """The three methods on MNLI with 50 clients and 20% participation, without and with record-level privacy
+    (epsilon 1.27): the mean of three seeds and every seed (Table 12)."""
+    with plt.rc_context(SMALL):
+        fig, ax = plt.subplots(figsize=(COL_W, 2.1))
+        layout(fig, 1, 1, left=0.4, right=0.06, top=0.1, bottom=0.72, wgap=0)
+        ax.axhline(MAJORITY['mnli'], zorder=4, **MAJ_LINE)
+        for i, m in enumerate(METHODS):
+            for j, suffix in enumerate(('', '_rdp1-1')):
+                acc, x = three_seeds(f'mnli_c50_p0.2_{m}_lr{GLUE_LR["mnli"][m]:g}{suffix}_s{{s}}'), i + (j - 0.5) * 0.36
+                ax.bar(x, np.mean(acc), 0.34, color=COLOR[m], alpha=1 if j == 0 else 0.45, zorder=3)
+                ax.plot([x] * len(acc), acc, 'o', ms=3.2, color=TEXT, mec='white', mew=0.5, zorder=5)
+                ax.text(x, 3, f'{np.mean(acc):.0f}', ha='center', va='bottom', fontsize=6.5, color='white' if j == 0
+                        else TEXT, zorder=5)
+        ax.set_xticks(range(3), [LABEL[m] for m in METHODS])
+        ax.set_xlim(-0.55, 2.55)
+        accuracy_axis(ax)
+        ax.set_ylabel('test accuracy (%)')
+        rows_legend(fig, [[Patch(facecolor=TEXT2, label='no privacy'),
+                           Patch(facecolor=TEXT2, alpha=0.45, label='record-level, ε = 1.27'),
+                           Line2D([], [], ls='', marker='o', ms=3.2, color=TEXT, label='one seed')], [maj_handle()]])
+        save(fig, 'privacy_glue_col')
+
+
+def fig_rank1_col():
+    """The rank-1 simulation: extra loss against the number of clients per group, next to the formula."""
+    rows = json.load(open(os.path.join(RES, 'rank1.json')))['rows']
+    with plt.rc_context(SMALL):
+        fig, axes = plt.subplots(1, 2, figsize=(COL_W, 1.95))
+        layout(fig, 1, 2, left=0.4, right=0.06, top=0.2, bottom=0.6, wgap=0.32)
+        for ax, gamma in zip(axes, sorted({r['gamma'] for r in rows})):
+            part = sorted((r for r in rows if r['gamma'] == gamma), key=lambda r: r['k'])
+            ks = [r['k'] for r in part]
+            ax.plot(ks, [r['excess_formula'] for r in part], color=TEXT2, lw=1.0, ls=(0, (3, 2)), zorder=2)
+            ax.plot(ks, [r['excess'] for r in part], 'o', ms=4.2, color=COLOR['rolora'], zorder=3)
+            ax.plot(ks, [r['ffa_excess'] for r in part], 's', ms=3.8, color=COLOR['ffa'], zorder=3)
+            ax.set_xscale('log')
+            ax.xaxis.set_minor_locator(NullLocator())
+            ax.set_xticks(ks, [str(k) for k in ks])
+            ax.set_ylim(bottom=-0.05)
+            ax.set_title(f'γ² = {gamma ** 2:g}')
+            ax.set_xlabel('clients per group')
+        axes[0].set_ylabel('extra loss')
+        rows_legend(fig, [[Line2D([], [], ls='', marker='o', ms=4.2, color=COLOR['rolora'], label='RoLoRA'),
+                           Line2D([], [], color=TEXT2, lw=1.0, ls=(0, (3, 2)), label='formula'),
+                           Line2D([], [], ls='', marker='s', ms=3.8, color=COLOR['ffa'], label='FFA-LoRA')]])
+        save(fig, 'rank1_col')
+
+
+def fig_glue_accuracy_wide():
+    """Final accuracy on RoBERTa-Large for every task and number of clients, across both columns."""
+    with plt.rc_context(SMALL):
+        fig, axes = plt.subplots(1, 4, figsize=(WIDE_W, 1.95), sharey=True, gridspec_kw={'width_ratios': [3, 3, 3, 1.5]})
+        layout(fig, 1, 4, left=0.45, right=0.08, top=0.22, bottom=0.55, wgap=0.16)
+        for ax, task in zip(axes, ('rte', 'mrpc', 'mnli', 'mnli_dir')):
+            base = task.split('_')[0]
+            ax.axhline(MAJORITY[base], zorder=4, **MAJ_LINE)
+            clients = (10,) if task == 'mnli_dir' else (3, 20, 50)
+            for i, c in enumerate(clients):
+                bars = list(METHODS) + (['rolora_low'] if task == 'mnli_dir' else [])
+                for j, m in enumerate(bars):
+                    step = 0.28 if len(bars) == 3 else 0.22
+                    x = i + (j - (len(bars) - 1) / 2) * step
+                    split = '_dir0.5' if task == 'mnli_dir' else ''
+                    lr = 0.01 if m == 'rolora_low' else GLUE_LR[base][m]
+                    acc = three_seeds(f'{base}_c{c}{split}_{m.split("_")[0]}_lr{lr:g}_s{{s}}')
+                    mean, std = mean_std(acc)
+                    ax.bar(x, mean, step - 0.02, color=COLOR[m.split('_')[0]], hatch='////' if m == 'rolora_low' else None,
+                           edgecolor='white', lw=0, zorder=3)
+                    if len(acc) > 1:
+                        ax.errorbar(x, mean, std, color=TEXT, elinewidth=0.8, capsize=1.8, capthick=0.8, zorder=5)
+                    if (task, c) in PAPER and m in METHODS:
+                        ax.plot(x, PAPER[(task, c)][m], marker='D', ms=3.4, mfc='white', mec=TEXT, mew=0.8, zorder=6)
+            ax.set_xticks(range(len(clients)), [f'{c} clients' for c in clients])
+            ax.set_xlim(-0.5, len(clients) - 0.5)
+            accuracy_axis(ax)
+            ax.set_title('MNLI, non-IID' if task == 'mnli_dir' else task.upper())
+        axes[0].set_ylabel('test accuracy (%)')
+        low = Patch(facecolor=COLOR['rolora'], hatch='////', edgecolor='white', lw=0, label='RoLoRA, rate 0.01')
+        rows_legend(fig, [method_patches() + [low, paper_point(), maj_handle()]])
+        save(fig, 'glue_accuracy_wide')
+
+
+def fig_rank1_wide():
+    """The rank-1 simulation across both columns: the angle to the shared direction, and the extra loss."""
+    rows = json.load(open(os.path.join(RES, 'rank1.json')))['rows']
+    shade = {50: '#0b3f7a', 25: '#257de0', 10: '#7db3ee', 5: '#b9d6f6'}
+    with plt.rc_context(SMALL):
+        fig, axes = plt.subplots(1, 4, figsize=(WIDE_W, 2.15))
+        layout(fig, 1, 4, left=0.5, right=0.08, top=0.22, bottom=0.8, wgap=0.46)
+        for i, gamma in enumerate(sorted({r['gamma'] for r in rows})):
+            part = sorted((r for r in rows if r['gamma'] == gamma), key=lambda r: r['k'])
+            ax, ks = axes[i], [r['k'] for r in part]
+            for r in reversed(part):
+                ax.plot(np.maximum(r['median_sin'], 1e-16), color=shade[r['k']], lw=1.2)
+            ax.set_yscale('log')
+            ax.set_yticks([1, 1e-5, 1e-10, 1e-15])
+            ax.yaxis.set_minor_locator(NullLocator())
+            ax.set_xlim(0, 200)
+            ax.set_xlabel('iteration')
+            ax.set_title(f'angle, γ = {gamma:g}')
+            ax = axes[i + 2]
+            ax.plot(ks, [r['excess_formula'] for r in part], color=TEXT2, lw=1.0, ls=(0, (3, 2)), zorder=2)
+            ax.plot(ks, [r['excess'] for r in part], 'o', ms=4.2, color=COLOR['rolora'], zorder=3)
+            ax.plot(ks, [r['ffa_excess'] for r in part], 's', ms=3.8, color=COLOR['ffa'], zorder=3)
+            ax.set_xscale('log')
+            ax.xaxis.set_minor_locator(NullLocator())
+            ax.set_xticks(ks, [str(k) for k in ks])
+            ax.set_ylim(bottom=-0.05)
+            ax.set_xlabel('clients per group')
+            ax.set_title(f'extra loss, γ = {gamma:g}')
+        axes[0].set_ylabel('sin of the angle')
+        rows_legend(fig, [[Line2D([], [], color=shade[k], lw=1.4, label=f'{k} clients per group') for k in (50, 25, 10, 5)],
+                          [Line2D([], [], ls='', marker='o', ms=4.2, color=COLOR['rolora'], label='RoLoRA'),
+                           Line2D([], [], color=TEXT2, lw=1.0, ls=(0, (3, 2)), label='formula'),
+                           Line2D([], [], ls='', marker='s', ms=3.8, color=COLOR['ffa'], label='FFA-LoRA')]])
+        save(fig, 'rank1_wide')
+
+
 def high_lr_summary(summary):
     """3-seed check of learning rate 0.5 (outside the paper's grid) at 5 and 10 clients."""
     out = {}
@@ -498,6 +797,14 @@ def main():
     fig_toy_privacy()
     fig_toy_privacy('wide')
     fig_toy_privacy('col')
+    fig_dirichlet_col()
+    fig_one_setting_col()
+    fig_agg_error_col()
+    fig_partial_glue_col()
+    fig_privacy_glue_col()
+    fig_rank1_col()
+    fig_glue_accuracy_wide()
+    fig_rank1_wide()
     high_lr_summary(summary)
     with open(os.path.join(RES, 'summary.json'), 'w') as f:
         json.dump(summary, f, indent=1)
