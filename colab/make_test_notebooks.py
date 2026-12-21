@@ -100,6 +100,19 @@ TESTS = [
     ('mnli_lr', '18_mnli_lr', 'MNLI with a larger learning rate',
      'MNLI with 50 clients as in Table 1, at the next rate of the grid above the tuned one (3 runs per seed)',
      'Section 4.4, Appendix D and Table 10', '5 h per seed', [0], ('rte', 'mnli')),
+    ('mnli_authors', '19_mnli_authors', "MNLI with the authors' LoRA",
+     "MNLI with 50 clients as in Table 1, but with the LoRA of the authors' OpenReview code: W_q and W_v of all 24 "
+     'layers and rank 8 instead of the top layers and rank 4 of the paper\'s Table 7 (3 runs per seed)',
+     'Section 4.4', '9 h per seed', [0], ('rte', 'mnli')),
+    ('mnli_authors_lr', '20_mnli_authors_lr', "MNLI with the authors' LoRA at a larger learning rate",
+     "MNLI with 50 clients and the authors' LoRA at the next rate of the grid above the tuned one (3 runs per seed)",
+     'Section 4.4', '9 h per seed', [0], ('rte', 'mnli')),
+    ('mnli_authors_fp32', '21_mnli_authors_fp32', "MNLI with the authors' LoRA in fp32",
+     "MNLI with 50 clients and the authors' LoRA in fp32, as in the authors' code (3 runs per seed). Run it on an A100 "
+     'or L4', 'Section 4.4', '27 h per seed', [0], ('rte', 'mnli')),
+    ('block_partial', '22_block_partial', 'B, B, A, A schedule with partial participation',
+     'RoLoRA that trains B for two rounds and then A for two, on RTE and MNLI with 50 clients that each join a round '
+     'with probability 0.2 (2 runs per seed)', 'Section 5.1', '2.5 h per seed', [0], ('rte', 'mnli')),
 ]
 TARGET = {'check': 'CHECK_RUNS = ', 'bench': 'BENCH_VARIANTS = ', 'toy': 'toy_todo = ', 'rank1': 'RANK1 = dict('}
 ALSO = {'check': ('TOY_D, TOY_R', "mnist_dir = ", 'toy_todo = ')}   # the check reads the file the toy cells write
@@ -131,6 +144,12 @@ def logs():
 def test_of(s):
     """The test a RoBERTa-Large run belongs to, from its settings."""
     task, m = s['task'], s['method']
+    if s.get('layers') or s.get('rank'):
+        if s.get('prec') == 'fp32':
+            return 'mnli_authors_fp32'
+        return 'mnli_authors_lr' if s['lr'] == NEXT[m] else 'mnli_authors'
+    if m == 'rolora_block2':
+        return 'block_partial'
     if (s.get('frac') or 1.0) < 1:
         return task + '_tune'
     if s.get('head') == 'train':

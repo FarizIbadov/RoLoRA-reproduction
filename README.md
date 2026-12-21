@@ -30,7 +30,11 @@ Every test of our report has its own Colab notebook in [`notebooks/`](notebooks)
 | 16 | [`16_rte_steps`](notebooks/16_rte_steps.ipynb) | RTE with 20 clients and 70 local steps per round instead of 20 | Section 4.4, Table 10 | done, 3 runs |
 | 17 | [`17_rte_rounds`](notebooks/17_rte_rounds.ipynb) | RTE with 20 clients and 150 rounds instead of 30 | Section 4.4, Table 10 | done, 3 runs (RoLoRA repeated on a T4) |
 | 18 | [`18_mnli_lr`](notebooks/18_mnli_lr.ipynb) | MNLI with 50 clients at the next larger learning rate | Section 4.4, Table 10 | done, 3 runs |
-| 19 | [`RoLoRA_lr_fix`](colab/RoLoRA_lr_fix.ipynb) | MRPC reruns at the corrected learning rates, and RTE with 20 clients at 0.05 and 0.1 | Appendix D | done, 12 runs |
+| 19 | [`19_mnli_authors`](notebooks/19_mnli_authors.ipynb) | MNLI with 50 clients and the LoRA of the authors' code (all 24 layers, rank 8), fp16 | Section 4.4 | not run (seed 0: about 9 T4-hours, 2 on an A100) |
+| 20 | [`20_mnli_authors_lr`](notebooks/20_mnli_authors_lr.ipynb) | the same at the next larger learning rate | Section 4.4 | not run (about 9 T4-hours, 2 on an A100) |
+| 21 | [`21_mnli_authors_fp32`](notebooks/21_mnli_authors_fp32.ipynb) | the same as test 19 in fp32, as the authors' code runs; only worth running if test 19 leaves the plateau | Section 4.4 | not run (about 27 T4-hours, 4 on an A100) |
+| 22 | [`22_block_partial`](notebooks/22_block_partial.ipynb) | RoLoRA with the order B, B, A, A on RTE and MNLI, 50 clients, 20% participation | Section 5.1 | not run (about 2.5 T4-hours, 0.6 on an A100) |
+| 23 | [`RoLoRA_lr_fix`](colab/RoLoRA_lr_fix.ipynb) | MRPC reruns at the corrected learning rates, and RTE with 20 clients at 0.05 and 0.1 | Appendix D | done, 12 runs |
 
 ## Results
 
@@ -51,6 +55,23 @@ Every number below is computed from the JSON logs in [`results/`](results). The 
 Every run of a test is listed with its result in the first text cell of the test's notebook. The tables the notebook wrote before the last runs are in [`results/final/final_results.md`](results/final/final_results.md), and the earlier tables in [`results/README.md`](results/README.md).
 
 **A100 and L4 runs.** Seeds 1 and 2 of MNLI (test 10), the new runs with partial participation (tests 12 and 13, apart from seed 0 on RTE), the 150-round RoLoRA run (test 17) and the three toy runs with record-level clipping alone ran on a Colab A100. The non-IID runs (test 11), the privacy runs with seeds 1 and 2, the MNLI runs with clipping alone and the privacy runs of FedAvg-LoRA and FFA-LoRA (test 14) ran on a Colab L4. They use the same code, seeds and fp16 mixed precision. Within each seed of a table all methods use the same GPU. To measure the effect of the GPU we repeated four seed-0 runs of the T4 on an L4 (FedAvg-LoRA, FFA-LoRA and RoLoRA on non-IID MNLI, and RoLoRA with record-level privacy) and the 150-round RoLoRA run of the A100 on a T4. Runs that train normally end within 1.5 points, while a run near the plateau can end very differently, like another seed. The tables use the repeats, which are in `results/gpu_check/`, and the report's Appendix B lists the GPU of every experiment. [`colab/RoLoRA_final_colab.ipynb`](colab/RoLoRA_final_colab.ipynb) holds the runs added for the final report.
+
+**Loss spikes.** [`results/instability.md`](results/instability.md) counts, for every run of the Table 1 setting, the rounds where the training loss rises by more than 0.2, and gives RoLoRA's median client update in A rounds over its median in B rounds. On MNLI with 3 clients only RoLoRA has spikes (1, 5 and 1 over the three seeds). On RTE and MRPC with 3 clients FedAvg-LoRA also has them (2, 0, 1 and 2, 1, 1). RoLoRA's A rounds move the model 0.16 to 0.61 times as much as its B rounds, and least on MNLI with 50 clients (0.16 to 0.17).
+
+![Top: training loss on MNLI with 3 clients, three seeds per method, with the spikes marked. Bottom: RoLoRA's median client update in A rounds over B rounds for each task and number of clients.](figures/instability_col.png)
+
+## Our code and the authors' code
+
+The authors' code (on OpenReview, built on FederatedScope-LLM) has only RoLoRA, not FedAvg-LoRA or FFA-LoRA. It agrees with ours in the optimizer (plain SGD), the frozen classifier head, training B in the first round and no gradient clipping. It differs in the LoRA:
+
+| | Authors' code | Ours (tests 6 to 18) | Tests 19 to 21 |
+|:--|:--|:--|:--|
+| LoRA layers | all 24 | 16 to 23 (RTE, MRPC), 15 to 23 (MNLI) | all 24 |
+| rank, scale α/r | 8, 32/8 = 4 | 4, 32/4 = 8 | 8, 32/8 = 4 |
+| precision | fp32 | fp16 | fp16 (test 21: fp32) |
+| frozen-layer cache | no | yes (RTE, MRPC) | no, as LoRA starts at the first layer |
+
+`AUTHORS_LORA` in `colab/rolora_colab.py` holds these settings. Any run can also set `layers=[first, end]`, `rank` and `prec` on its own. These settings are added to the run's name only when they are set, so the names of the earlier runs do not change. The method `rolora_block2` trains B for two rounds, then A for two rounds (test 22).
 
 ## What is where
 
@@ -79,7 +100,8 @@ After changing `colab/rolora_colab.py`, rebuild the notebooks with `python colab
 ```
 pip install -r requirements.txt
 cd code
-python make_figures.py   # writes figures/ and results/summary.json
+python make_figures.py               # writes figures/ and results/summary.json
+python make_figures.py instability   # only figures/instability_col and results/instability.md
 ```
 
 ## Reference

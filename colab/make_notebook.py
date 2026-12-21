@@ -244,7 +244,7 @@ def names_of(code):
 
 RUN_ENTRIES = ('check', 'bench', 'toy', 'rank1', 'rte_tune', 'rte_table1', 'mrpc_tune', 'mrpc_table1', 'mnli_tune',
                'mnli_table1', 'mnli_dirichlet', 'rte_partial', 'mnli_partial', 'dp_try', 'rte_head', 'rte_steps',
-               'rte_rounds', 'mnli_lr')
+               'rte_rounds', 'mnli_lr', 'mnli_authors', 'mnli_authors_lr', 'mnli_authors_fp32', 'block_partial')
 
 
 def check_names(name, codes):

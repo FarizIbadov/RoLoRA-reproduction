@@ -2,6 +2,7 @@
 """The report's figures and summary tables, built from the JSON files in ../results.
 
 Usage: python make_figures.py            # writes ../figures/*.svg|png and ../results/summary.json
+       python make_figures.py instability   # only instability_col and ../results/instability.md
 
 Each figure is drawn at the width it is printed in the report (FIG_W inches), so its text keeps the
 sizes set below, and it is saved with equal space left and right, so it sits centered on the page.
@@ -16,6 +17,7 @@ The final report (report/main_report.md) has every figure one column wide:
   Figure 8   toy_privacy_col    toy model with differential privacy (results/toy_colab)
   Figure 9   privacy_glue_col   RoLoRA on RoBERTa-Large with differential privacy (results/final/glue)
   Figure 10  rank1_col          rank-1 simulation under partial participation (results/rank1.json)
+  (new)      instability_col    loss spikes on MNLI with 3 clients, and RoLoRA's A updates against its B updates
 The extended draft (report/draft_base.md) uses these and three figures across both columns, glue_accuracy_wide,
 toy_privacy_wide and rank1_wide.
 The short draft (report/draft.md) has no figures. The earlier detailed draft (report/draft_detailed.md) uses
@@ -28,6 +30,7 @@ import glob
 import json
 import math
 import os
+import sys
 
 import numpy as np
 import matplotlib
@@ -785,6 +788,97 @@ def high_lr_summary(summary):
         summary['toy_high_lr'] = out
 
 
+SPIKE = 0.2  # a rise of the training loss from one round to the next larger than this counts as a spike
+
+
+def instability_rows():
+    """For each Table 1 run (3 seeds): the loss spikes, and for RoLoRA the median client update in its A rounds
+    over the median in its B rounds. With plain SGD the gradient of A scales with B, which starts at zero, so A
+    moves little while the model is on the plateau."""
+    rows = []
+    for task in ('rte', 'mrpc', 'mnli'):
+        for clients in (3, 20, 50):
+            for m in METHODS:
+                for seed in (0, 1, 2):
+                    r = newest(f'{task}_c{clients}_{m}_lr{GLUE_LR[task][m]:g}_s{seed}')
+                    if not r:
+                        continue
+                    loss = r['loss']
+                    spikes = [i + 1 for i in range(1, len(loss)) if loss[i] - loss[i - 1] > SPIKE]
+                    ratio = None
+                    if m == 'rolora':   # round 1 trains B, round 2 trains A, and so on
+                        norms = r['client_norm']
+                        ratio = float(np.median(norms[1::2]) / np.median(norms[0::2]))
+                    rows.append(dict(task=task, clients=clients, method=m, seed=seed, name=r['name'],
+                                     spike_rounds=spikes, a_over_b=ratio, final_test=r['final_test']))
+    return rows
+
+
+def fig_instability_col(summary):
+    """Top: training loss of MNLI with 3 clients, three seeds per method, spikes marked. Bottom: RoLoRA's
+    median client update in A rounds over B rounds, for every Table 1 setting (bar: mean of the seeds; dots: seeds)."""
+    rows = instability_rows()
+    if not rows:
+        return
+    summary['instability'] = rows
+    with plt.rc_context(SMALL):
+        fig, (ax, bx) = plt.subplots(2, 1, figsize=(COL_W, 3.9))
+        layout(fig, 2, 1, left=0.42, right=0.16, top=0.2, bottom=0.62, wgap=0, hgap=0.62)
+        for m in METHODS:
+            for seed in (0, 1, 2):
+                r = newest(f'mnli_c3_{m}_lr{GLUE_LR["mnli"][m]:g}_s{seed}')
+                if not r:
+                    continue
+                loss = np.array(r['loss'])
+                x = np.arange(1, len(loss) + 1)
+                ax.plot(x, loss, color=COLOR[m], lw=0.7, alpha=0.9 if m == 'rolora' else 0.5,
+                        zorder=3 if m == 'rolora' else 2)
+                hit = [i for i in range(1, len(loss)) if loss[i] - loss[i - 1] > SPIKE]
+                ax.plot(x[hit], loss[hit], ls='', marker='v', ms=3.2, color=TEXT, zorder=4)
+        ax.axhline(math.log(3), color=TEXT2, lw=0.8, ls=':', zorder=1)
+        ax.text(500, math.log(3) + 0.02, 'loss of a uniform guess', ha='right', va='bottom', fontsize=6.5,
+                color=TEXT2)
+        ax.set(xlim=(0, 500), ylim=(0.4, 1.25))
+        ax.set_xlabel('round')
+        ax.set_ylabel('training loss')
+        ax.set_title('MNLI, 3 clients (▼ loss rise > 0.2)')
+        groups = [(t, c) for t in ('rte', 'mrpc', 'mnli') for c in (3, 20, 50)]
+        xs = [i + 0.6 * (i // 3) for i in range(len(groups))]
+        for x, (t, c) in zip(xs, groups):
+            vals = [r['a_over_b'] for r in rows if r['task'] == t and r['clients'] == c and r['a_over_b']]
+            if not vals:
+                continue
+            bx.bar(x, np.mean(vals), 0.72, color=COLOR['rolora'], zorder=3)
+            bx.plot([x] * len(vals), vals, ls='', marker='o', ms=2.4, mfc='white', mec=TEXT, mew=0.6, zorder=4)
+        bx.axhline(1, color=TEXT2, lw=0.8, ls=':', zorder=1)
+        bx.set_xticks(xs, [str(c) for _, c in groups])
+        for x, label in ((xs[1], 'RTE, clients'), (xs[4], 'MRPC, clients'), (xs[7], 'MNLI, clients')):
+            bx.text(x, -0.2, label, transform=bx.get_xaxis_transform(), ha='center', va='top', fontsize=7)
+        bx.set_ylim(0, 1.1)
+        bx.set_ylabel('median update ratio')
+        bx.set_title('RoLoRA, A rounds over B rounds')
+        handles = method_lines(lw=1.2) + [Line2D([], [], ls='', marker='o', ms=2.4, mfc='white', mec=TEXT, mew=0.6,
+                                                 label='seed')]
+        fig.legend(handles=handles, loc='lower center', ncol=4, bbox_to_anchor=(0.5, 0.0), handlelength=1.6,
+                   columnspacing=1.0, handletextpad=0.4)
+        save(fig, 'instability_col')
+    lines = ['| task | clients | method | loss spikes per seed (seeds 0, 1, 2) | A update / B update per seed |',
+             '|:--|--:|:--|:--|:--|']
+    for t, c in groups:
+        for m in METHODS:
+            rs = [r for r in rows if r['task'] == t and r['clients'] == c and r['method'] == m]
+            if rs:
+                ratio = ', '.join(f'{r["a_over_b"]:.2f}' for r in rs) if m == 'rolora' else '-'
+                lines.append(f'| {t.upper()} | {c} | {LABEL[m]} | {", ".join(str(len(r["spike_rounds"])) for r in rs)}'
+                             f' | {ratio} |')
+    with open(os.path.join(RES, 'instability.md'), 'w') as f:
+        f.write('# Loss spikes and RoLoRA\'s A and B updates (Table 1 runs)\n\nWritten by `code/make_figures.py` from '
+                'the JSON logs. A spike is a rise of the training loss of more than '
+                f'{SPIKE} from one round to the next. "A update / B update" is the median client update norm in '
+                "RoLoRA's A rounds over the median in its B rounds.\n\n" + '\n'.join(lines) + '\n')
+    print('wrote results/instability.md')
+
+
 def main():
     summary = {}
     fig_toy_curves(summary)
@@ -806,10 +900,14 @@ def main():
     fig_glue_accuracy_wide()
     fig_rank1_wide()
     high_lr_summary(summary)
+    fig_instability_col(summary)
     with open(os.path.join(RES, 'summary.json'), 'w') as f:
         json.dump(summary, f, indent=1)
     print(json.dumps(summary.get('toy_fig2', {}), indent=1)[:3000])
 
 
 if __name__ == '__main__':
-    main()
+    if sys.argv[1:] == ['instability']:   # only the instability figure and table, the other files stay as they are
+        fig_instability_col({})
+    else:
+        main()

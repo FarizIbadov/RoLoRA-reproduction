@@ -44,6 +44,10 @@
 # | `rte_steps` | RTE with 20 clients and 70 local steps per round instead of 20 (3 runs per seed) | 5 h per seed |
 # | `rte_rounds` | RTE with 20 clients and 150 rounds instead of 30 (3 runs per seed) | 7 h per seed |
 # | `mnli_lr` | MNLI with 50 clients at the next learning rate of the grid (3 runs per seed) | 5 h per seed |
+# | `mnli_authors` | MNLI, 50 clients, the authors' LoRA: all 24 layers, rank 8 (3 runs per seed) | 9 h per seed |
+# | `mnli_authors_lr` | the same at the next learning rate of the grid (3 runs per seed) | 9 h per seed |
+# | `mnli_authors_fp32` | `mnli_authors` in fp32, as in the authors' code (3 runs per seed) | 27 h per seed |
+# | `block_partial` | RoLoRA trained B, B, A, A; RTE and MNLI, 20% of 50 clients (2 runs per seed) | 2.5 h per seed |
 #
 # `RUN` and `SEEDS` below are set for the error bars of the final report: seeds 1 and 2 of Table 1 on RTE and MRPC (36
 # runs, about 14 hours on a T4; RTE runs first). Keep them as they are when you run all again. The draft's runs (the
@@ -460,7 +464,10 @@ for k, (name, run, out_path) in enumerate(toy_todo, 1):
 # The paper's setup: its learning-rate grid, the rounds with 3 clients and the batch size of each task (its Table 6),
 # LoRA of rank 4 on W_q and W_v of the top layers (its Table 7), plain SGD with weight decay and 20 local steps, and
 # its accuracies for comparison. With N clients a run has rounds_3 × 3 / N rounds, so every run trains on the same
-# number of examples. MRPC, our new dataset, gets RTE's settings. A run in progress is saved every `CKPT_SECONDS`
+# number of examples. MRPC, our new dataset, gets RTE's settings. `AUTHORS_LORA` is the LoRA of the authors' code
+# (the OpenReview supplement): its `LoraConfig` has no layer list, so PEFT puts LoRA on W_q and W_v of all 24 layers,
+# with rank 8 and alpha 32. A run takes it with `layers`, `rank` and `prec` ('fp32' as in that code) in its settings.
+# A run in progress is saved every `CKPT_SECONDS`
 # seconds, and the progress line shows the time of Colab's UTC clock plus `CLOCK_OFFSET` hours (3 for Turkey). The
 # cell also sets the colours and the style of the graphs.
 
@@ -477,12 +484,14 @@ RANK, ALPHA, LORA_DROPOUT, WEIGHT_DECAY = 4, 32, 0.1, 2e-4
 LOCAL_STEPS, MAX_LEN, EVAL_BS, CKPT_SECONDS, CLOCK_OFFSET = 20, 128, 256, 120, 3
 VAL_FRACTION, VAL_MAX, MIN_CLIENT_SIZE = 0.1, 2000, 32
 METHODS = ('fedavg', 'ffa', 'rolora')
-NAMES = dict(fedavg='FedAvg-LoRA', ffa='FFA-LoRA', rolora='RoLoRA')
+NAMES = dict(fedavg='FedAvg-LoRA', ffa='FFA-LoRA', rolora='RoLoRA', rolora_block2='RoLoRA (B, B, A, A)')
 TUNE_ORDER = (5e-3, 2e-2, 1e-3, 5e-2, 1e-2, 2e-3, 1e-1, 5e-4)
 MOMENTUM = dict(mom=0.9, slr=0.1)
 DELTA = 1e-6
+AUTHORS_LORA = dict(layers=[0, 24], rank=8)
 SPEC = dict(task=None, clients=None, method=None, lr=None, seed=0, split='iid', p=1.0, frac=1.0, mom=0.0, slr=1.0,
-            prox=0.0, cdp=None, rdp=None, rounds=None, steps=None, bs=None, evalcap=None, tag=None, head=None)
+            prox=0.0, cdp=None, rdp=None, rounds=None, steps=None, bs=None, evalcap=None, tag=None, head=None,
+            layers=None, rank=None, prec=None)
 PAPER = {
     ('mnli', 'iid', 3): dict(fedavg=86.20, ffa=84.58, rolora=85.70),
     ('mnli', 'iid', 20): dict(fedavg=78.55, ffa=80.99, rolora=85.28),
@@ -575,14 +584,18 @@ def epsilon(q, sigma, steps, delta=DELTA):
 # for every example and keeps only the top layers, after checking that the top layer then gives the same output as the
 # full model (the random head is left out of this test). `logits_of(lab, part, idx)` runs the model on a batch, padded
 # to its longest example. MNLI never uses this cache: it does not fit on a T4, and leaving it out on larger GPUs too
-# keeps MNLI's runs the same on every GPU.
+# keeps MNLI's runs the same on every GPU. `layers` and `rank` change where LoRA goes and its rank (the task's top
+# layers and `RANK` if not given); with LoRA on the first layer no layer is frozen, so there is no cache.
 
 # %%
-def load_task(task, precision=PRECISION, attention=ATTENTION, padding=PADDING, layer_cache=LAYER_CACHE):
+def load_task(task, precision=PRECISION, attention=ATTENTION, padding=PADDING, layer_cache=LAYER_CACHE, layers=None,
+              rank=RANK):
     gc.collect()
     if device.type == 'cuda':
         torch.cuda.empty_cache()
     cfg = GLUE_TASKS[task]
+    lora_layers = tuple(layers or cfg['layers'])
+    key = (task, lora_layers, rank, precision, attention, padding, layer_cache)
     path = os.path.join(data_dir, f'glue_{task}_{MAX_LEN}.pt')
     if not os.path.exists(path):
         t = time.time()
@@ -627,22 +640,24 @@ def load_task(task, precision=PRECISION, attention=ATTENTION, padding=PADDING, l
         model.classifier.float()
     model.to(device)
     mods = []
-    for layer in model.roberta.encoder.layer[cfg['layers'][0]:cfg['layers'][1]]:
+    for layer in model.roberta.encoder.layer[lora_layers[0]:lora_layers[1]]:
         for proj in ('query', 'value'):
-            setattr(layer.attention.self, proj, LoRALinear(getattr(layer.attention.self, proj), RANK, ALPHA, LORA_DROPOUT))
+            setattr(layer.attention.self, proj, LoRALinear(getattr(layer.attention.self, proj), rank, ALPHA, LORA_DROPOUT))
             mods.append(getattr(layer.attention.self, proj))
     model.train()
     precision_name = {None: 'fp32', torch.float16: 'fp16 mixed precision', torch.bfloat16: 'bf16 mixed precision'}[amp]
     print(f'  model ready in {time.time() - t:.0f} s ({model.config.num_hidden_layers} layers, {attention} attention, '
-          f'{precision_name})')
+          f'{precision_name}; LoRA of rank {rank} on W_q and W_v of layers {lora_layers[0]}-{lora_layers[1] - 1})')
     out = dict(task=task, model=model, mods=mods, data=data, labels=np.asarray(raw['train']['labels']), amp=amp,
                scaler_on=amp == torch.float16 and device.type == 'cuda', precision=precision_name, attention=attention,
-               padding=padding, cache=None)
+               padding=padding, cache=None, layers=lora_layers, rank=rank, key=key)
 
-    first = cfg['layers'][0]
+    first = lora_layers[0]
     need = (int(data['train']['lengths'].sum() + data['test']['lengths'].sum()) * model.config.hidden_size
             * (2 if amp is not None else 4))
-    if layer_cache == 'auto' and device.type == 'cuda' and task == 'mnli':
+    if first == 0:
+        print('  frozen-layer cache: off, as LoRA starts at the first layer, so no layer is frozen')
+    elif layer_cache == 'auto' and device.type == 'cuda' and task == 'mnli':
         print('  frozen-layer cache: off for MNLI, as on a T4, where it would not fit, so every step runs all layers')
     elif layer_cache == 'auto' and device.type == 'cuda' and need > 0.35 * torch.cuda.mem_get_info()[0]:
         print(f'  frozen-layer cache: {need / 2 ** 30:.1f} GB would not fit, so every step runs all layers')
@@ -716,11 +731,13 @@ def logits_of(lab, part, idx):
 # clipping and noise for record-level privacy), and the server averages their changes (clipped and noised for
 # client-level privacy, with server momentum if set). The classifier head stays frozen at its random start, as in the
 # authors' code, unless the run sets `head='train'`: then every joining client also trains it in every round, and the
-# server averages it like FedAvg. It evaluates about 15 times, saves a checkpoint every 2 minutes
-# and writes the finished run to `OUT_DIR/glue`. While it trains it shows the table of runs, the live chart and the
-# progress line, and copies the chart and the line to `progress.png` and `progress.txt` next to the results (if they
-# cannot be drawn, the training goes on). RTE and MRPC runs need the frozen-layer cache: it stops if the cache is off,
-# and trains again a result or a checkpoint that an older version of this notebook made without the cache.
+# server averages it like FedAvg. `rolora_block2` is RoLoRA that trains B for two rounds and then A for two. A run with
+# `layers`, `rank` or `prec` set loads the model again with that LoRA and precision. It evaluates about 15 times,
+# saves a checkpoint every 2 minutes and writes the finished run to `OUT_DIR/glue`. While it trains it shows the table
+# of runs, the live chart and the progress line, and copies the chart and the line to `progress.png` and
+# `progress.txt` next to the results (if they cannot be drawn, the training goes on). RTE and MRPC runs need the
+# frozen-layer cache (unless their LoRA starts at the first layer): it stops if the cache is off, and trains again a
+# result or a checkpoint that an older version of this notebook made without the cache.
 
 # %%
 def train_runs(name, runs, folder=None):
@@ -738,13 +755,15 @@ def train_runs(name, runs, folder=None):
                 s['rdp'] and 'rdp{:g}-{:g}'.format(*s['rdp']), s['frac'] != 1 and f'frac{s["frac"]:g}']
         bits += [f'{key}{s[key]}' for key in ('rounds', 'steps', 'bs', 'evalcap', 'tag', 'head')
                  if s[key] is not None]
+        bits += [s['layers'] and 'layers{}-{}'.format(*s['layers']), s['rank'] and f'r{s["rank"]}', s['prec']]
         names.append('_'.join([b for b in bits if b] + [f's{s["seed"]}']))
         if s['head'] not in (None, 'train') or s['head'] and (s['mom'] or s['slr'] != 1 or s['cdp'] or s['rdp']):
             raise ValueError(f"{names[-1]}: head is None or 'train', and a trained head does not go with server "
                              'momentum, a server learning rate or privacy')
         path = os.path.join(folder, names[-1] + '.json')
         result = json.loads(pathlib.Path(path).read_text()) if os.path.exists(path) else None
-        stale.append(bool(result) and s['task'] in ('rte', 'mrpc') and use_cache and not result.get('cached_layers'))
+        stale.append(bool(result) and s['task'] in ('rte', 'mrpc') and use_cache and not result.get('cached_layers')
+                     and (s['layers'] or GLUE_TASKS[s['task']]['layers'])[0] > 0)
         results.append(None if stale[-1] else result)
     todo = [i for i, r in enumerate(results) if r is None]
     print(f'{name}: {len(runs) - len(todo)} of {len(runs)} runs done'
@@ -756,7 +775,8 @@ def train_runs(name, runs, folder=None):
     states = []
     for i, s in enumerate(runs):
         ckpt_path = os.path.join(folder, names[i] + '.ckpt.pt')
-        expected = GLUE_TASKS[s['task']]['layers'][0] if s['task'] in ('rte', 'mrpc') and use_cache else 0
+        expected = ((s['layers'] or GLUE_TASKS[s['task']]['layers'])[0]
+                    if s['task'] in ('rte', 'mrpc') and use_cache else 0)
         if os.path.exists(ckpt_path) and not results[i]:
             saved = torch.load(ckpt_path, map_location='cpu', weights_only=False)['state']
             states.append(f'continues after round {saved["round"]}' if saved.get('cached_layers', 0) == expected
@@ -787,12 +807,14 @@ def train_runs(name, runs, folder=None):
         s, run_name = runs[i], names[i]
         print(f'[{k}/{len(todo)}] {run_name}')
         out_path, ckpt_path = os.path.join(folder, run_name + '.json'), os.path.join(folder, run_name + '.ckpt.pt')
-        if lab is None or lab['task'] != s['task']:
+        lora_layers, rank = tuple(s['layers'] or GLUE_TASKS[s['task']]['layers']), s['rank'] or RANK
+        want = (s['task'], lora_layers, rank, s['prec'] or PRECISION, ATTENTION, PADDING, LAYER_CACHE)
+        if lab is None or lab.get('key') != want:
             lab = model = mods = data = None
-            lab = load_task(s['task'])
+            lab = load_task(s['task'], precision=want[3], layers=lora_layers, rank=rank)
         model, mods, data, task = lab['model'], lab['mods'], lab['data'], GLUE_TASKS[s['task']]
         cached_now = lab['cache']['first'] if lab['cache'] else 0
-        if not cached_now and s['task'] in ('rte', 'mrpc') and use_cache:
+        if not cached_now and s['task'] in ('rte', 'mrpc') and use_cache and lora_layers[0] > 0:
             raise RuntimeError(f'the frozen-layer cache is off for {s["task"].upper()} (the lines above say why), and '
                                'its runs need it, so the notebook stops here')
 
@@ -888,7 +910,8 @@ def train_runs(name, runs, folder=None):
                         join = np.flatnonzero(draw.random(N) < s['p'])
                         while len(join) == 0 and not s['cdp']:
                             join = np.flatnonzero(draw.random(N) < s['p'])
-                    tA, tB = dict(fedavg=(True, True), ffa=(False, True), rolora=(rnd % 2 == 0, rnd % 2 == 1))[s['method']]
+                    tA, tB = dict(fedavg=(True, True), ffa=(False, True), rolora=(rnd % 2 == 0, rnd % 2 == 1),
+                                  rolora_block2=((rnd - 1) // 2 % 2 == 1, (rnd - 1) // 2 % 2 == 0))[s['method']]
                     pos, epoch = st['stream'][0].copy(), st['stream'][1].copy()
                     ver, ver_client = st['ver'].copy(), st['ver_client'].copy()
                     sumA = [torch.zeros_like(a) for a in st['A']] if tA else None
@@ -1159,8 +1182,8 @@ def train_runs(name, runs, folder=None):
         elif s['rdp']:
             eps = epsilon(min(1.0, bs / min(sizes)), s['rdp'][1], int(round(rounds * p_join * steps)))
         res = dict(name=run_name, spec=s, task=s['task'], clients=N, rounds=rounds, local_steps=steps, batch_size=bs,
-                   rank=RANK, alpha=ALPHA, lora_dropout=LORA_DROPOUT, weight_decay=WEIGHT_DECAY, max_len=MAX_LEN,
-                   lora_layers=list(range(*task['layers'])), params_A=nA, params_B=nB, params_head=nH,
+                   rank=lab['rank'], alpha=ALPHA, lora_dropout=LORA_DROPOUT, weight_decay=WEIGHT_DECAY, max_len=MAX_LEN,
+                   lora_layers=list(range(*lab['layers'])), params_A=nA, params_B=nB, params_head=nH,
                    examples_per_client=sizes, val_size=len(val_idx), test_size=len(test_idx),
                    bytes_per_client_round=st['bytes'] / max(st['client_rounds'], 1), client_rounds=st['client_rounds'],
                    epsilon=eps, delta=DELTA if eps is not None else None, device=str(device),
@@ -1190,7 +1213,8 @@ def train_runs(name, runs, folder=None):
 
 # %% run
 CHECK_RUNS = (('fedavg', {}), ('ffa', {}), ('rolora', {}), ('rolora', dict(mom=0.9, slr=0.1, prox=0.01)),
-              ('fedavg', dict(cdp=[0.5, 0.5])), ('rolora', dict(rdp=[1.0, 0.5])), ('rolora', dict(head='train')))
+              ('fedavg', dict(cdp=[0.5, 0.5])), ('rolora', dict(rdp=[1.0, 0.5])), ('rolora', dict(head='train')),
+              ('rolora_block2', dict(rounds=4)), ('rolora', dict(layers=[22, 24], rank=8)))
 
 if 'check' in RUN:
     check_start = time.time()
@@ -1229,6 +1253,14 @@ if 'check' in RUN:
     if trained_head['loss'] == frozen_head['loss'] or not trained_head['params_head']:
         raise RuntimeError('the run that trains the classifier head trained exactly like the run that does not')
     print(f'      the trained classifier head ({trained_head["params_head"]:,} numbers) changed the training loss')
+    block = check_results[CHECK_RUNS.index(('rolora_block2', dict(rounds=4)))]
+    if [n > 0 for n in block['upd_norm']] != [True] * 4:
+        raise RuntimeError('the B, B, A, A schedule did not train one matrix in each of its 4 rounds')
+    small = check_results[CHECK_RUNS.index(('rolora', dict(layers=[22, 24], rank=8)))]
+    if small['params_A'] != 2 * 2 * 8 * 1024 or small['lora_layers'] != [22, 23] or small['rank'] != 8:
+        raise RuntimeError('the run with LoRA of rank 8 on layers 22-23 did not get that LoRA')
+    print(f'      the B, B, A, A schedule trained in each round, and LoRA of rank 8 on layers 22-23 has '
+          f'{small["params_A"]:,} numbers in A')
 
     print('[5/5] pause and resume, with the classifier head frozen and trained')
     resume_gaps = []
@@ -1571,7 +1603,60 @@ mnli_lr_results = train_runs('mnli_lr', mnli_lr)
 
 
 # %% [markdown]
-# ### 28. Rank-1 model under partial participation
+# ### 28. The authors' LoRA: MNLI
+# `mnli_authors`: MNLI with 50 clients as in Table 1, but with the LoRA of the authors' code (`AUTHORS_LORA`): W_q and
+# W_v of all 24 layers instead of layers 15-23, and rank 8 instead of 4, with alpha 32 as before, for each seed in
+# `EXTRA_SEEDS` (3 runs per seed), at the learning rates `mnli_tune` chose. The code the authors put on OpenReview
+# uses this LoRA, while the paper's Table 7 lists the top layers and rank 4, so this tests whether that difference
+# explains why RoLoRA does not leave the plateau in our runs. The scaling alpha / rank halves from 8 to 4, and the
+# backward pass now goes through all 24 layers, so a step takes about 1.7 times as long. The runs set fp16 mixed
+# precision, as in our earlier runs on every GPU, because `PRECISION = 'auto'` picks bf16 on an A100 or L4.
+# %% run
+mnli_authors = [dict(SPEC, task='mnli', clients=50, method=m, lr=mnli_lrs[m], seed=seed, prec='fp16', **AUTHORS_LORA)
+                for seed in EXTRA_SEEDS for m in METHODS] if mnli_lrs else []
+mnli_authors_results = train_runs('mnli_authors', mnli_authors)
+
+
+# %% [markdown]
+# ### 29. The authors' LoRA at a larger learning rate: MNLI
+# `mnli_authors_lr`: the same at the next learning rate of the grid above the tuned one (3 runs per seed). With SGD,
+# halving the scaling makes each step change B·A about four times less, so the tuned rates may now be too small.
+# %% run
+mnli_authors_lr = [dict(SPEC, task='mnli', clients=50, method=m, seed=seed, prec='fp16', **AUTHORS_LORA,
+                        lr=GLUE_LRS[min(GLUE_LRS.index(mnli_lrs[m]) + 1, len(GLUE_LRS) - 1)])
+                   for seed in EXTRA_SEEDS for m in METHODS] if mnli_lrs else []
+mnli_authors_lr_results = train_runs('mnli_authors_lr', mnli_authors_lr)
+
+
+# %% [markdown]
+# ### 30. The authors' LoRA in fp32: MNLI
+# `mnli_authors_fp32`: `mnli_authors` in fp32, as in the authors' code (`is_enable_half: False`), instead of fp16 mixed
+# precision (3 runs per seed). A step takes about 3 times as long on a T4 and 2 times as long on an A100, so run it
+# on an A100 or L4, and only if `mnli_authors` leaves the plateau.
+# %% run
+mnli_authors_fp32 = [dict(SPEC, task='mnli', clients=50, method=m, lr=mnli_lrs[m], seed=seed, prec='fp32',
+                          **AUTHORS_LORA) for seed in EXTRA_SEEDS for m in METHODS] if mnli_lrs else []
+mnli_authors_fp32_results = train_runs('mnli_authors_fp32', mnli_authors_fp32)
+
+
+# %% [markdown]
+# ### 31. B, B, A, A schedule with partial participation
+# `block_partial`: RoLoRA with 50 clients that each join a round with probability 0.2, on RTE and MNLI, training B
+# for two rounds and then A for two (`rolora_block2`) instead of switching every round, for each seed in
+# `EXTRA_SEEDS` (2 runs per seed), at RoLoRA's tuned rates. With partial participation, the clients that train B in
+# one round differ from those that train A in the next; the block schedule gives each matrix two groups of clients in
+# a row. Our proposal planned this fix, and the toy model already tested it (`toy`). The runs set fp16 mixed
+# precision, as in our earlier runs.
+# %% run
+block_partial = ([dict(SPEC, task='rte', clients=50, method='rolora_block2', lr=rte_lrs['rolora'], seed=seed, p=0.2,
+                       prec='fp16') for seed in EXTRA_SEEDS] if rte_lrs else [])
+block_partial += ([dict(SPEC, task='mnli', clients=50, method='rolora_block2', lr=mnli_lrs['rolora'], seed=seed,
+                        p=0.2, prec='fp16') for seed in EXTRA_SEEDS] if mnli_lrs else [])
+block_partial_results = train_runs('block_partial', block_partial)
+
+
+# %% [markdown]
+# ### 32. Rank-1 model under partial participation
 # `rank1`: a simulation of the paper's Algorithm 2 on its rank-1 linear model (report Section 6.4) when only some of 50
 # clients join: a random group of 50, 25, 10 or 5 clients does the b-step and another random group the a-step. It
 # checks the angle formula of Section 6.4, how fast the angle shrinks and the extra loss that partial participation
@@ -1647,7 +1732,7 @@ else:
 # Every finished result as tables and graphs, next to the paper's numbers (the paper has none for MRPC). The tables
 # also go into the text for the draft at the end, and the graphs into `OUT_DIR/figures`. Short test runs are left out.
 #
-# ### 29. Where each experiment stands
+# ### 33. Where each experiment stands
 # How many runs of each experiment have finished, where the RoBERTa-Large runs ran, and the last check.
 
 # %% run
@@ -1655,7 +1740,9 @@ glue_results = dict(rte_tune=rte_tune_results, rte_table1=rte_table1_results, mr
                     mrpc_table1=mrpc_table1_results, mnli_tune=mnli_tune_results, mnli_table1=mnli_table1_results,
                     mnli_dirichlet=mnli_dirichlet_results, rte_partial=rte_partial_results,
                     mnli_partial=mnli_partial_results, dp_try=dp_try_results, rte_head=rte_head_results,
-                    rte_steps=rte_steps_results, rte_rounds=rte_rounds_results, mnli_lr=mnli_lr_results)
+                    rte_steps=rte_steps_results, rte_rounds=rte_rounds_results, mnli_lr=mnli_lr_results,
+                    mnli_authors=mnli_authors_results, mnli_authors_lr=mnli_authors_lr_results,
+                    mnli_authors_fp32=mnli_authors_fp32_results, block_partial=block_partial_results)
 done = {name: [r for r in results if r] for name, results in glue_results.items()}
 toy_results = {os.path.basename(f)[:-5]: json.loads(pathlib.Path(f).read_text())
                for f in sorted(glob.glob(os.path.join(OUT_DIR, 'toy', '*.json')))}
@@ -1698,6 +1785,16 @@ if setups:
                    ['GPU', 'precision', 'attention', 'padding', 'cached layers', 'PyTorch', 'transformers', 'tasks'],
                    [[*key, ', '.join(sorted(tasks))] for key, tasks in setups.items()], 8))
 
+new_runs = [r for name in ('mnli_authors', 'mnli_authors_lr', 'mnli_authors_fp32', 'block_partial') for r in done[name]]
+if new_runs:
+    tables.append(("**The authors' LoRA and the B, B, A, A schedule** (50 clients; test accuracy in % after the last "
+                   "round; the paper's number where it ran the same setting)",
+                   ['run', 'method', 'participation', 'learning rate', 'LoRA', 'precision', 'test accuracy', 'paper'],
+                   [[f'`{r["name"]}`', NAMES[r['spec']['method']], f'{r["spec"]["p"]:g}', f'{r["spec"]["lr"]:g}',
+                     f'rank {r["rank"]}, layers {r["lora_layers"][0]}-{r["lora_layers"][-1]}', r['precision'],
+                     f'{r["final_test"]:.2f}', PAPER.get((r['task'], 'iid', 50), {}).get(r['spec']['method'], '-')
+                     if r['spec']['p'] >= 1 else '-'] for r in new_runs], 2))
+
 if check_summary:
     cache_text = 'on' if check_summary['cache'] else 'off'
     if check_summary.get('cache_info'):
@@ -1724,7 +1821,7 @@ for title, head, rows, left in tables:
 
 
 # %% [markdown]
-# ### 30. RoBERTa-Large results
+# ### 34. RoBERTa-Large results
 # The learning rates the tuning chose, test accuracy next to the paper's Tables 1 and 2, partial participation,
 # privacy, and the runs that change one setting of Table 1 (the classifier head, the local steps and the rounds on RTE,
 # the learning rate on MNLI). "a ± b" is the mean and sample standard deviation over seeds.
@@ -1854,7 +1951,7 @@ for title, head, rows, left in tables:
 
 
 # %% [markdown]
-# ### 31. Speed, toy model and rank-1 results
+# ### 35. Speed, toy model and rank-1 results
 # The speed benchmark of each GPU, every finished toy run (test accuracy averaged over its last five evaluations;
 # "worst" is the lowest of the last 20 evaluations over the seeds) and the rank-1 simulation.
 
@@ -1939,7 +2036,7 @@ for title, head, rows, left in tables:
 
 
 # %% [markdown]
-# ### 32. Graphs: RoBERTa-Large on GLUE
+# ### 36. Graphs: RoBERTa-Large on GLUE
 # Test accuracy by number of clients next to the paper's (diamonds), the accuracy over the rounds (the mean over seeds
 # with a band of one standard deviation) and the learning-rate tuning.
 
@@ -2040,7 +2137,7 @@ if not glue_panels and not done['mnli_dirichlet'] and not tune_panels:
 
 
 # %% [markdown]
-# ### 33. Graphs: extensions
+# ### 37. Graphs: extensions
 # Partial participation on RoBERTa-Large and on the toy model, the toy model's privacy runs with ε at each noise level,
 # and the rank-1 simulation: how fast the angle to the true direction shrinks, and the extra loss that partial
 # participation leaves next to the formula.
@@ -2154,7 +2251,7 @@ if not glue_pp and not toy_pp and not dp_runs and not rank1:
 
 
 # %% [markdown]
-# ### 34. Graphs: speed
+# ### 38. Graphs: speed
 # The time of one training step as each technique is added (from `bench`), with the speed-up against plain fp32
 # training.
 
@@ -2186,7 +2283,7 @@ if not benches:
 
 
 # %% [markdown]
-# ### 35. Text for the draft
+# ### 39. Text for the draft
 # All the tables above in one text that asks for the report draft to be filled in with them. It is saved as
 # `OUT_DIR/draft_results.md` next to the `figures` folder.
 
