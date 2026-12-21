@@ -935,7 +935,9 @@ def train_runs(name, runs, folder=None):
                         params = (([m.lora_A for m in mods] if tA else []) + ([m.lora_B for m in mods] if tB else [])
                                   + (heads if st['H'] else []))
                         anchors = (list(st['A']) if tA else []) + (list(st['B']) if tB else []) + list(st['H'])
-                        opt = torch.optim.SGD(params, lr=s['lr'], weight_decay=WEIGHT_DECAY)
+                        # tag 'lra<k>' multiplies the rate of the rounds that train only A by k (RoLoRA's A-rounds)
+                        lr_a = float(s['tag'][3:]) if str(s['tag'] or '').startswith('lra') and tA and not tB else 1.0
+                        opt = torch.optim.SGD(params, lr=s['lr'] * lr_a, weight_decay=WEIGHT_DECAY)
                         torch.manual_seed(int(np.random.SeedSequence([s['seed'], 4, rnd, c]).generate_state(1)[0]))
                         if s['rdp']:
                             gen = torch.Generator(device=device if device.type in ('cpu', 'cuda') else 'cpu')
