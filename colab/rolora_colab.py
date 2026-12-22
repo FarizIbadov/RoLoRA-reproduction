@@ -912,6 +912,24 @@ def train_runs(name, runs, folder=None):
                             join = np.flatnonzero(draw.random(N) < s['p'])
                     tA, tB = dict(fedavg=(True, True), ffa=(False, True), rolora=(rnd % 2 == 0, rnd % 2 == 1),
                                   rolora_block2=((rnd - 1) // 2 % 2 == 1, (rnd - 1) // 2 % 2 == 0))[s['method']]
+                    # tag 'warm<K>' (our change): RoLoRA trains only B in the first K rounds, then A, B, A, B, ...
+                    if str(s['tag'] or '').startswith('warm') and s['method'] == 'rolora':
+                        K = int(s['tag'][4:])
+                        tA, tB = (False, True) if rnd <= K else ((rnd - K) % 2 == 1, (rnd - K) % 2 == 0)
+                    # tag 'stall<tau>': train both matrices, then freeze A once the relative improvement of the training
+                    # loss falls below tau after 5 rounds, the switch rule of ReverseAdaptive (arXiv 2609.13512)
+                    if str(s['tag'] or '').startswith('stall') and s['method'] == 'rolora':
+                        L, tau = st['hist']['loss'], float(s['tag'][5:])
+                        stalled = any((L[k - 1] - L[k]) / L[k - 1] < tau for k in range(5, len(L)))
+                        tA, tB = not stalled, True
+                    # tag 'sw<v>' (our change): train both matrices, as FedAvg-LoRA does, until an evaluation reaches v%
+                    # validation accuracy, and alternate from then on; 'swf<v>' freezes A from then on instead
+                    if str(s['tag'] or '').startswith('sw') and s['method'] == 'rolora':
+                        freeze = s['tag'][2] == 'f'
+                        if max(st['hist']['val'], default=0.0) < float(s['tag'][3 if freeze else 2:]):
+                            tA, tB = True, True
+                        elif freeze:
+                            tA, tB = False, True
                     pos, epoch = st['stream'][0].copy(), st['stream'][1].copy()
                     ver, ver_client = st['ver'].copy(), st['ver_client'].copy()
                     sumA = [torch.zeros_like(a) for a in st['A']] if tA else None
@@ -938,6 +956,22 @@ def train_runs(name, runs, folder=None):
                         # tag 'lra<k>' multiplies the rate of the rounds that train only A by k (RoLoRA's A-rounds)
                         lr_a = float(s['tag'][3:]) if str(s['tag'] or '').startswith('lra') and tA and not tB else 1.0
                         opt = torch.optim.SGD(params, lr=s['lr'] * lr_a, weight_decay=WEIGHT_DECAY)
+                        # tag 'scl' or 'sclf<floor>' (scaled RoLoRA, our change): in a round that trains one matrix, its gradient
+                        # is multiplied by the inverse Gram matrix of the frozen matrix, as in ScaledGD, so the round
+                        # changes B A by about as much whatever the sizes of A and B. The frozen matrix is the same on
+                        # every client and fixed during the round, so this costs no communication and RoLoRA's
+                        # aggregation stays exact. Dividing by 3, the mean squared norm of a row of the initial A, makes
+                        # a B-round at the start match plain SGD. The absolute floor limits the step while B is
+                        # still small; without it A jumps in round 2. Not used with record-level privacy.
+                        gram_inv = None
+                        if str(s['tag'] or '').startswith('scl') and tA != tB and not s['rdp']:
+                            floor = float(s['tag'][4:]) if s['tag'][3:4] == 'f' else 1e-12
+                            gram_inv = []
+                            for a, b in zip(st['A'], st['B']):
+                                gram = b.T @ b if tA else a @ a.T
+                                lam = 0.1 * float(torch.trace(gram)) / gram.shape[0] + floor
+                                gram_inv.append(torch.linalg.inv(gram + lam * torch.eye(gram.shape[0], device=gram.device))
+                                                / 3)
                         torch.manual_seed(int(np.random.SeedSequence([s['seed'], 4, rnd, c]).generate_state(1)[0]))
                         if s['rdp']:
                             gen = torch.Generator(device=device if device.type in ('cpu', 'cuda') else 'cpu')
@@ -1001,6 +1035,14 @@ def train_runs(name, runs, folder=None):
                                     loss = loss + 0.5 * s['prox'] * sum((p - anchor).pow(2).sum()
                                                                         for p, anchor in zip(params, anchors))
                                 scaler.scale(loss).backward()
+                                if gram_inv is not None:
+                                    scaler.unscale_(opt)
+                                    with torch.no_grad():
+                                        for m, P in zip(mods, gram_inv):
+                                            if tA and m.lora_A.grad is not None:
+                                                m.lora_A.grad.copy_(P @ m.lora_A.grad)
+                                            elif tB and m.lora_B.grad is not None:
+                                                m.lora_B.grad.copy_(m.lora_B.grad @ P)
                                 scaler.step(opt)
                                 scaler.update()
                                 opt.zero_grad(set_to_none=True)
