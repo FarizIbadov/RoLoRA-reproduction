@@ -502,7 +502,7 @@ def newest(name):
     SAME_GPU is replaced by its repeat on the other GPU."""
     if name in SAME_GPU:
         return json.load(open(os.path.join(RES, 'gpu_check', SAME_GPU[name] + '.json')))
-    for folder in ('final/glue', 'lr_fix/glue', 'glue'):
+    for folder in ('final/glue', 'lr_fix/glue', 'glue', 'last_checks'):
         hits = sorted(glob.glob(os.path.join(RES, folder, name + '.json')))
         if hits:
             return json.load(open(hits[0]))
@@ -879,6 +879,54 @@ def fig_instability_col(summary):
     print('wrote results/instability.md')
 
 
+def fig_equal_bytes(summary):
+    """Test accuracy against the megabytes each client sent and received, for FedAvg-LoRA and RoLoRA. RoLoRA sends
+    half as much per round, so at equal megabytes it has had twice the rounds (and twice the local steps)."""
+    panels = [('MNLI, 50 clients, authors\u2019 LoRA, 0.05 (seed 0)',
+               'mnli_c50_fedavg_lr0.05_rounds60_layers0-24_r8_fp16_s{s}',
+               'mnli_c50_rolora_lr0.05_rounds60_layers0-24_r8_fp16_s{s}', (0,)),
+              ('MNLI, 20 clients (3 seeds)', 'mnli_c20_fedavg_lr0.02_s{s}', 'mnli_c20_rolora_lr0.02_s{s}', (0, 1, 2)),
+              ('MNLI, Dirichlet(0.5), 10 clients (3 seeds)', 'mnli_c10_dir0.5_fedavg_lr0.02_s{s}',
+               'mnli_c10_dir0.5_rolora_lr0.01_s{s}', (0, 1, 2)),
+              ('RTE, 20 clients, 150 rounds (3 seeds)', 'rte_c20_fedavg_lr0.01_rounds150_s{s}',
+               'rte_c20_rolora_lr0.01_rounds150_s{s}', (0, 1, 2))]
+    rows = {}
+    with plt.rc_context(SMALL):
+        fig, axes = plt.subplots(2, 2, figsize=(FIG_W, 3.9))
+        layout(fig, 2, 2, left=0.45, right=0.1, top=0.25, bottom=0.75, wgap=0.45, hgap=0.6)
+        for ax, (title, fed, rol, seeds) in zip(axes.flat, panels):
+            task = 'rte' if title.startswith('RTE') else 'mnli'
+            ax.axhline(MAJORITY[task], zorder=1, **MAJ_LINE)
+            ends = {}
+            for m, name in (('fedavg', fed), ('rolora', rol)):
+                runs = [newest(name.format(s=s)) for s in seeds]
+                mb = np.array(runs[0]['eval_round']) * runs[0]['bytes_per_client_round'] / 1e6
+                acc = np.array([r['test'] for r in runs]).mean(0)
+                ax.plot(mb, acc, '-o', ms=2, color=COLOR[m], zorder=3)
+                ends[m] = (mb, np.array([r['test'] for r in runs]))
+            # FedAvg-LoRA at RoLoRA's final megabytes, interpolated between its evaluations, seed by seed
+            mb_r = ends['rolora'][0][-1]
+            fed_at = [float(np.interp(mb_r, ends['fedavg'][0], t)) for t in ends['fedavg'][1]]
+            rol_end = [float(t[-1]) for t in ends['rolora'][1]]
+            ax.axvline(mb_r, color=TEXT2, lw=0.7, ls=(0, (1, 1.5)), zorder=2)
+            rows[title] = dict(megabytes=round(mb_r, 1), fedavg=fed_at, rolora=rol_end)
+            ax.set_title(title)
+            ax.set_xlim(0, None)
+            accuracy_axis(ax, 20)
+            ax.set_xlabel('megabytes sent and received per client')
+            ax.set_ylabel('test accuracy (%)')
+        fig.legend(handles=[Line2D([], [], color=COLOR[m], marker='o', ms=2, label=LABEL[m]) for m in
+                            ('fedavg', 'rolora')] + [Line2D([], [], color=TEXT2, lw=0.7, ls=(0, (1, 1.5)),
+                                                            label='RoLoRA\u2019s total'), maj_handle()],
+                   loc='lower center', ncol=4, bbox_to_anchor=(0.5, 0.0), handlelength=1.8, columnspacing=1.4)
+        save(fig, 'equal_bytes')
+    summary['equal_bytes'] = rows
+    for title, r in rows.items():
+        f, g = np.array(r['fedavg']), np.array(r['rolora'])
+        sd = (lambda v: f' \u00b1 {v.std(ddof=1):.1f}' if len(v) > 1 else '')
+        print(f'{title}: {r["megabytes"]} MB, FedAvg-LoRA {f.mean():.1f}{sd(f)}, RoLoRA {g.mean():.1f}{sd(g)}')
+
+
 def main():
     summary = {}
     fig_toy_curves(summary)
@@ -909,5 +957,7 @@ def main():
 if __name__ == '__main__':
     if sys.argv[1:] == ['instability']:   # only the instability figure and table, the other files stay as they are
         fig_instability_col({})
+    elif sys.argv[1:] == ['equal_bytes']:   # only the equal-megabytes figure
+        fig_equal_bytes({})
     else:
         main()
