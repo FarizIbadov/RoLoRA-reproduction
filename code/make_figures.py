@@ -11,12 +11,14 @@ The final report (report/main_report.md) has every figure one column wide:
   Figure 2   toy_lr_col         toy model, accuracy for each learning rate (results/toy_colab)
   Figure 3   glue_curves_col    RoBERTa-Large, accuracy over the rounds, seed 0 (results/glue, lr_fix/glue)
   Figure 4   dirichlet_col      MNLI with the labels split over 10 clients (results/final/glue)
-  Figure 5   agg_error_col      FedAvg-LoRA's aggregation error (results/glue, lr_fix/glue)
-  Figure 6   one_setting_col    RTE with 20 clients, one setting changed at a time (results/final/glue)
-  Figure 7   partial_glue_col   RoBERTa-Large with partial participation (results/final/glue)
-  Figure 8   toy_privacy_col    toy model with differential privacy (results/toy_colab)
-  Figure 9   privacy_glue_col   RoLoRA on RoBERTa-Large with differential privacy (results/final/glue)
-  Figure 10  rank1_col          rank-1 simulation under partial participation (results/rank1.json)
+  Figure 5   partial_glue_col   RoBERTa-Large with partial participation (results/final/glue)
+  Figure 6   toy_privacy_col    toy model with differential privacy (results/toy_colab)
+  Figure 7   privacy_glue_col   RoLoRA on RoBERTa-Large with differential privacy (results/final/glue)
+  Figure 8   rank1_col          rank-1 simulation under partial participation (results/rank1.json)
+  Figure 9   equal_bytes        accuracy at equal megabytes (results/glue, results/final/glue)
+  Figure 10  agg_error_col      FedAvg-LoRA's aggregation error (results/glue, lr_fix/glue)
+  Figure 11  one_setting_col    RTE with 20 clients, one setting changed at a time (results/final/glue)
+  (slides)   adamw_chain        AdamW against SGD, and RoLoRA's clients in a chain (results/adamw_chain/glue)
   (new)      instability_col    loss spikes on MNLI with 3 clients, and RoLoRA's A updates against its B updates
 The extended draft (report/draft_base.md) uses these and three figures across both columns, glue_accuracy_wide,
 toy_privacy_wide and rank1_wide.
@@ -58,7 +60,7 @@ LABEL = {'fedavg': 'FedAvg-LoRA', 'ffa': 'FFA-LoRA', 'rolora': 'RoLoRA', 'rolora
 METHODS = ('fedavg', 'ffa', 'rolora')
 TEXT, TEXT2, GRID = '#191919', '#666666', '#e6e6e6'
 PAPER_GRID = (5e-4, 1e-1)
-# client learning rates chosen by the tuning (report Section 3.3), the ones behind Table 5 and Figure 3
+# client learning rates chosen by the tuning (report Section 3.3), the ones behind Table 3 and Figure 3
 GLUE_LR = {'rte': {'fedavg': 0.01, 'ffa': 0.005, 'rolora': 0.01},
            'mrpc': {'fedavg': 0.02, 'ffa': 0.01, 'rolora': 0.02},
            'mnli': {'fedavg': 0.02, 'ffa': 0.01, 'rolora': 0.02}}
@@ -502,7 +504,7 @@ def newest(name):
     SAME_GPU is replaced by its repeat on the other GPU."""
     if name in SAME_GPU:
         return json.load(open(os.path.join(RES, 'gpu_check', SAME_GPU[name] + '.json')))
-    for folder in ('final/glue', 'lr_fix/glue', 'glue', 'last_checks'):
+    for folder in ('final/glue', 'lr_fix/glue', 'glue', 'last_checks', 'adamw_chain/glue'):
         hits = sorted(glob.glob(os.path.join(RES, folder, name + '.json')))
         if hits:
             return json.load(open(hits[0]))
@@ -578,7 +580,7 @@ def fig_dirichlet_col():
 
 
 def fig_one_setting_col():
-    """RTE with 20 clients when one setting is changed at a time (Table 9)."""
+    """RTE with 20 clients when one setting is changed at a time (Table 11)."""
     groups = [('as before', ''), ('trained\nhead', '_headtrain'), ('70 local\nsteps', '_steps70'),
               ('150\nrounds', '_rounds150')]
     with plt.rc_context(SMALL):
@@ -623,7 +625,7 @@ def fig_agg_error_col():
 
 
 def fig_partial_glue_col():
-    """MNLI with 50 clients under partial participation, three seeds (Table 10). RTE is in Appendix E only, because
+    """MNLI with 50 clients under partial participation, three seeds (Table 12). RTE is in Appendix E only, because
     almost no RTE run leaves the plateau."""
     series = [('fedavg', False), ('ffa', False), ('rolora', False), ('fedavg', True), ('rolora', True)]
     with plt.rc_context(SMALL):
@@ -649,7 +651,7 @@ def fig_partial_glue_col():
 
 def fig_privacy_glue_col():
     """The three methods on MNLI with 50 clients and 20% participation, without and with record-level privacy
-    (epsilon 1.27): the mean of three seeds and every seed (Table 12)."""
+    (epsilon 1.27): the mean of three seeds and every seed (Table 14)."""
     with plt.rc_context(SMALL):
         fig, ax = plt.subplots(figsize=(COL_W, 2.1))
         layout(fig, 1, 1, left=0.4, right=0.06, top=0.1, bottom=0.72, wgap=0)
@@ -927,6 +929,43 @@ def fig_equal_bytes(summary):
         print(f'{title}: {r["megabytes"]} MB, FedAvg-LoRA {f.mean():.1f}{sd(f)}, RoLoRA {g.mean():.1f}{sd(g)}')
 
 
+def fig_adamw():
+    """AdamW against SGD on the clients, and RoLoRA with its clients in a chain, over the rounds (Appendix I): the mean
+    of the seeds, and the paper's final value for RoLoRA."""
+    def curve(name):
+        runs = [r for r in (newest(name.format(s=s)) for s in (0, 1, 2)) if r]
+        return (runs[0]['eval_round'], np.array([r['test'] for r in runs]).mean(0)) if runs else None
+
+    paper = {('rte', 20): 78.82, ('rte', 50): 75.57, ('mnli', 50): 82.98}
+    sgd, chain = dict(lw=1.0, ls=(0, (1.5, 1.5))), dict(lw=1.3, ls=(0, (5, 1.5)), color=COLOR['high'])
+    with plt.rc_context(SMALL):
+        fig, axes = plt.subplots(1, 3, figsize=(FIG_W, 2.25))
+        layout(fig, 1, 3, left=0.42, right=0.2, top=0.25, bottom=0.8, wgap=0.36)
+        for ax, (t, n) in zip(axes, paper):
+            ax.axhline(MAJORITY[t], zorder=1, **MAJ_LINE)
+            for m in METHODS:
+                c = curve(f'{t}_c{n}_{m}_lr{GLUE_LR[t][m]:g}_s{{s}}')
+                ax.plot(*c, color=COLOR[m], zorder=2, **sgd)
+                c = curve(f'{t}_c{n}_{m}_lr0.0005_tagadam_fp16_s{{s}}')
+                if c:
+                    ax.plot(*c, color=COLOR[m], zorder=4)
+            c = curve(f'{t}_c{n}_rolora_lr0.005_tagleak{n}_fp16_s{{s}}')
+            if c:
+                ax.plot(*c, zorder=3, **chain)
+            end = c[0][-1] if c else ax.get_xlim()[1]
+            ax.plot(end * 1.02, paper[(t, n)], marker='D', ms=4, mfc='white', mec=COLOR['rolora'], mew=1.1, clip_on=False, zorder=5)
+            ax.set_xlim(0, end)
+            ax.xaxis.set_major_locator(MaxNLocator(5, integer=True))
+            accuracy_axis(ax, 20)
+            ax.set_xlabel('round')
+            ax.set_title(f'{t.upper()}, {n} clients')
+        axes[0].set_ylabel('test accuracy (%)')
+        rows_legend(fig, [method_lines() + [Line2D([], [], label='AdamW', color=TEXT2), Line2D([], [], label='SGD', color=TEXT2, **sgd)],
+                          [Line2D([], [], label='RoLoRA with SGD, clients in a chain', **chain),
+                           Line2D([], [], ls='', marker='D', ms=4, mfc='white', mec=COLOR['rolora'], mew=1.1, label='RoLoRA in the paper'), maj_handle()]])
+        save(fig, 'adamw_chain')
+
+
 def main():
     summary = {}
     fig_toy_curves(summary)
@@ -947,6 +986,7 @@ def main():
     fig_rank1_col()
     fig_glue_accuracy_wide()
     fig_rank1_wide()
+    fig_adamw()
     high_lr_summary(summary)
     fig_instability_col(summary)
     with open(os.path.join(RES, 'summary.json'), 'w') as f:
@@ -957,6 +997,8 @@ def main():
 if __name__ == '__main__':
     if sys.argv[1:] == ['instability']:   # only the instability figure and table, the other files stay as they are
         fig_instability_col({})
+    elif sys.argv[1:] == ['adamw']:   # only the AdamW and chain figure
+        fig_adamw()
     elif sys.argv[1:] == ['equal_bytes']:   # only the equal-megabytes figure
         fig_equal_bytes({})
     else:

@@ -1,0 +1,25 @@
+# AdamW on the clients, and clients in a chain
+
+These runs belong to Sections 4.5 and 5.1 of the report (Tables 5 and 16). [`25_adamw_chain.ipynb`](../../notebooks/25_adamw_chain.ipynb) repeats them. They ran on a Colab A100 in fp16, with the code, data split, seeds and rounds of the runs in Table 3.
+
+**Clients in a chain (tag `leak<N>`).** The code the authors released keeps one model in memory for the server and all clients (`share_local_model: True`), and the server sends only the matrix that was trained last. The matrix that a client trains now is not in the message, so it is still as the client before left it. From round 2 on RoLoRA's clients therefore train one after another. The tag repeats this in our code, with SGD at the rate 0.005 of the authors' configuration. [`authors_code/`](authors_code) shows it in the authors' own program.
+
+**AdamW on the clients (tag `adam`).** This is our change. The clients train in parallel, with AdamW instead of SGD. The rate is 0.0005 for every method and task, the first value we tried. The averages of AdamW restart for every client and round, so the clients keep nothing between rounds, the messages stay the same and the server still averages exactly.
+
+Test accuracy (%) after the last round:
+
+| Setting | Method | SGD, parallel (Table 3) | AdamW, parallel | SGD, chain | Paper |
+|:--|:--|--:|--:|--:|--:|
+| RTE, 20 clients, 30 rounds | FedAvg-LoRA | 53.67 | 76.90 (seed 0) | – | 51.87 ± 3.24 |
+| RTE, 20 clients, 30 rounds | FFA-LoRA | 51.62 | 80.51 (seed 0) | – | 57.16 ± 1.46 |
+| RTE, 20 clients, 30 rounds | RoLoRA | 51.14 | 80.14 (seed 0) | 80.51 (seed 0) | 78.82 ± 1.70 |
+| RTE, 50 clients, 12 rounds | FedAvg-LoRA | 49.82 | – | 54.15 (seed 0) | 52.23 ± 1.10 |
+| RTE, 50 clients, 12 rounds | FFA-LoRA | 50.54 | – | 78.70 (seed 0) | 55.72 ± 1.99 |
+| RTE, 50 clients, 12 rounds | RoLoRA | 51.99 | 70.40 (seed 0) | 78.34 (seed 0) | 75.57 ± 2.88 |
+| MNLI, 50 clients, 30 rounds | FedAvg-LoRA | 48.03 | 82.80 (seed 0) | – | 52.64 ± 15.07 |
+| MNLI, 50 clients, 30 rounds | FFA-LoRA | 34.76 | 75.65 (seed 0) | – | 69.97 ± 5.57 |
+| MNLI, 50 clients, 30 rounds | RoLoRA | 33.62 | 79.07 (seed 0) | 84.35 (seed 0) | 82.98 ± 3.36 |
+
+RoLoRA with AdamW on RTE with 20 clients and half the rounds (seed 0) reaches 52.7% at the rate 0.0001. RoLoRA with AdamW on RTE with 20 clients and half the rounds (seed 0) reaches 63.5% at the rate 0.0002.
+
+We do not know which version of the code gave the numbers in the paper, so the chain is a likely reason for the gap between the paper and our runs, not a proven one. AdamW helps all three methods, not only RoLoRA.

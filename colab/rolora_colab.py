@@ -48,6 +48,7 @@
 # | `mnli_authors_lr` | the same at the next learning rate of the grid (3 runs per seed) | 9 h per seed |
 # | `mnli_authors_fp32` | `mnli_authors` in fp32, as in the authors' code (3 runs per seed) | 27 h per seed |
 # | `block_partial` | RoLoRA trained B, B, A, A; RTE and MNLI, 20% of 50 clients (2 runs per seed) | 2.5 h per seed |
+# | `adamw_chain` | AdamW on the clients, and clients in a chain as in the authors' code (16 runs per seed) | 25 h per seed |
 #
 # `RUN` and `SEEDS` below are set for the error bars of the final report: seeds 1 and 2 of Table 1 on RTE and MRPC (36
 # runs, about 14 hours on a T4; RTE runs first). Keep them as they are when you run all again. The draft's runs (the
@@ -940,10 +941,15 @@ def train_runs(name, runs, folder=None):
                     dp_scale, dp_good = st['loss_scale'], st['good_steps']
 
                     for jc, c in enumerate(join.tolist()):
+                        # tag 'leak<N>' (as in the authors' released code): from round 2 on, a client starts the matrix it
+                        # trains from where the client before it stopped, in chains of N clients
+                        chained = rnd > 1 and str(s['tag'] or '').startswith('leak') and jc % int(s['tag'][4:]) > 0
                         for m, a, b in zip(mods, st['A'], st['B']):
                             with torch.no_grad():
-                                m.lora_A.copy_(a)
-                                m.lora_B.copy_(b)
+                                if not (chained and tA):
+                                    m.lora_A.copy_(a)
+                                if not (chained and tB):
+                                    m.lora_B.copy_(b)
                             m.lora_A.requires_grad_(tA)
                             m.lora_B.requires_grad_(tB)
                         for p, h in zip(heads, st['H']):
@@ -955,7 +961,9 @@ def train_runs(name, runs, folder=None):
                         anchors = (list(st['A']) if tA else []) + (list(st['B']) if tB else []) + list(st['H'])
                         # tag 'lra<k>' multiplies the rate of the rounds that train only A by k (RoLoRA's A-rounds)
                         lr_a = float(s['tag'][3:]) if str(s['tag'] or '').startswith('lra') and tA and not tB else 1.0
-                        opt = torch.optim.SGD(params, lr=s['lr'] * lr_a, weight_decay=WEIGHT_DECAY)
+                        # tag 'adam' (our change): AdamW on the clients instead of SGD, started anew for every client and round
+                        make_opt = torch.optim.AdamW if s['tag'] == 'adam' else torch.optim.SGD
+                        opt = make_opt(params, lr=s['lr'] * lr_a, weight_decay=WEIGHT_DECAY)
                         # tag 'scl' or 'sclf<floor>' (scaled RoLoRA, our change): in a round that trains one matrix, its gradient
                         # is multiplied by the inverse Gram matrix of the frozen matrix, as in ScaledGD, so the round
                         # changes B A by about as much whatever the sizes of A and B. The frozen matrix is the same on
@@ -1700,7 +1708,31 @@ block_partial_results = train_runs('block_partial', block_partial)
 
 
 # %% [markdown]
-# ### 32. Rank-1 model under partial participation
+# ### 32. AdamW on the clients, and clients in a chain
+# `adamw_chain`: the settings where RoLoRA stays on the plateau (RTE with 20 and 50 clients, MNLI with 50), changed in
+# two ways, for each seed in `EXTRA_SEEDS` (16 runs per seed). The tag `adam` trains the clients with AdamW at the rate
+# 5e-4 instead of SGD, for all three methods, and for RoLoRA also when only 20% of 50 clients join. We tried no other
+# rate over all rounds. The tag `leak<N>` repeats a side effect of the authors' released code: from round 2 on, a client
+# starts the matrix it trains from where the client before it stopped, in one chain of all N clients, at the rate 0.005
+# of the authors' configuration. The chain is not federated averaging. It only shows how the paper's numbers can arise.
+# The runs set fp16 mixed precision, as in our earlier runs.
+# %% run
+adamw_chain = []
+for seed in EXTRA_SEEDS:
+    for task, n in (('rte', 20), ('rte', 50), ('mnli', 50)):
+        adamw_chain += [dict(SPEC, task=task, clients=n, method=m, lr=5e-4, seed=seed, tag='adam', prec='fp16')
+                        for m in METHODS]
+        adamw_chain.append(dict(SPEC, task=task, clients=n, method='rolora', lr=5e-3, seed=seed, tag=f'leak{n}',
+                                prec='fp16'))
+    adamw_chain += [dict(SPEC, task='rte', clients=50, method=m, lr=5e-3, seed=seed, tag='leak50', prec='fp16')
+                    for m in ('fedavg', 'ffa')]
+    adamw_chain += [dict(SPEC, task=task, clients=50, method='rolora', lr=5e-4, seed=seed, p=0.2, tag='adam',
+                         prec='fp16') for task in ('rte', 'mnli')]
+adamw_chain_results = train_runs('adamw_chain', adamw_chain)
+
+
+# %% [markdown]
+# ### 33. Rank-1 model under partial participation
 # `rank1`: a simulation of the paper's Algorithm 2 on its rank-1 linear model (report Section 6.4) when only some of 50
 # clients join: a random group of 50, 25, 10 or 5 clients does the b-step and another random group the a-step. It
 # checks the angle formula of Section 6.4, how fast the angle shrinks and the extra loss that partial participation
@@ -1776,7 +1808,7 @@ else:
 # Every finished result as tables and graphs, next to the paper's numbers (the paper has none for MRPC). The tables
 # also go into the text for the draft at the end, and the graphs into `OUT_DIR/figures`. Short test runs are left out.
 #
-# ### 33. Where each experiment stands
+# ### 34. Where each experiment stands
 # How many runs of each experiment have finished, where the RoBERTa-Large runs ran, and the last check.
 
 # %% run
@@ -1786,7 +1818,8 @@ glue_results = dict(rte_tune=rte_tune_results, rte_table1=rte_table1_results, mr
                     mnli_partial=mnli_partial_results, dp_try=dp_try_results, rte_head=rte_head_results,
                     rte_steps=rte_steps_results, rte_rounds=rte_rounds_results, mnli_lr=mnli_lr_results,
                     mnli_authors=mnli_authors_results, mnli_authors_lr=mnli_authors_lr_results,
-                    mnli_authors_fp32=mnli_authors_fp32_results, block_partial=block_partial_results)
+                    mnli_authors_fp32=mnli_authors_fp32_results, block_partial=block_partial_results,
+                    adamw_chain=adamw_chain_results)
 done = {name: [r for r in results if r] for name, results in glue_results.items()}
 toy_results = {os.path.basename(f)[:-5]: json.loads(pathlib.Path(f).read_text())
                for f in sorted(glob.glob(os.path.join(OUT_DIR, 'toy', '*.json')))}
@@ -1829,14 +1862,15 @@ if setups:
                    ['GPU', 'precision', 'attention', 'padding', 'cached layers', 'PyTorch', 'transformers', 'tasks'],
                    [[*key, ', '.join(sorted(tasks))] for key, tasks in setups.items()], 8))
 
-new_runs = [r for name in ('mnli_authors', 'mnli_authors_lr', 'mnli_authors_fp32', 'block_partial') for r in done[name]]
+new_runs = [r for name in ('mnli_authors', 'mnli_authors_lr', 'mnli_authors_fp32', 'block_partial', 'adamw_chain')
+            for r in done[name]]
 if new_runs:
-    tables.append(("**The authors' LoRA and the B, B, A, A schedule** (50 clients; test accuracy in % after the last "
-                   "round; the paper's number where it ran the same setting)",
+    tables.append(("**The authors' LoRA, the B, B, A, A schedule, and AdamW and the chain** (test accuracy in % after "
+                   "the last round; the paper's number where it ran the same setting)",
                    ['run', 'method', 'participation', 'learning rate', 'LoRA', 'precision', 'test accuracy', 'paper'],
                    [[f'`{r["name"]}`', NAMES[r['spec']['method']], f'{r["spec"]["p"]:g}', f'{r["spec"]["lr"]:g}',
                      f'rank {r["rank"]}, layers {r["lora_layers"][0]}-{r["lora_layers"][-1]}', r['precision'],
-                     f'{r["final_test"]:.2f}', PAPER.get((r['task'], 'iid', 50), {}).get(r['spec']['method'], '-')
+                     f'{r["final_test"]:.2f}', PAPER.get((r['task'], 'iid', r['clients']), {}).get(r['spec']['method'], '-')
                      if r['spec']['p'] >= 1 else '-'] for r in new_runs], 2))
 
 if check_summary:
@@ -1865,7 +1899,7 @@ for title, head, rows, left in tables:
 
 
 # %% [markdown]
-# ### 34. RoBERTa-Large results
+# ### 35. RoBERTa-Large results
 # The learning rates the tuning chose, test accuracy next to the paper's Tables 1 and 2, partial participation,
 # privacy, and the runs that change one setting of Table 1 (the classifier head, the local steps and the rounds on RTE,
 # the learning rate on MNLI). "a ± b" is the mean and sample standard deviation over seeds.
@@ -1995,7 +2029,7 @@ for title, head, rows, left in tables:
 
 
 # %% [markdown]
-# ### 35. Speed, toy model and rank-1 results
+# ### 36. Speed, toy model and rank-1 results
 # The speed benchmark of each GPU, every finished toy run (test accuracy averaged over its last five evaluations;
 # "worst" is the lowest of the last 20 evaluations over the seeds) and the rank-1 simulation.
 
@@ -2080,7 +2114,7 @@ for title, head, rows, left in tables:
 
 
 # %% [markdown]
-# ### 36. Graphs: RoBERTa-Large on GLUE
+# ### 37. Graphs: RoBERTa-Large on GLUE
 # Test accuracy by number of clients next to the paper's (diamonds), the accuracy over the rounds (the mean over seeds
 # with a band of one standard deviation) and the learning-rate tuning.
 
@@ -2181,7 +2215,7 @@ if not glue_panels and not done['mnli_dirichlet'] and not tune_panels:
 
 
 # %% [markdown]
-# ### 37. Graphs: extensions
+# ### 38. Graphs: extensions
 # Partial participation on RoBERTa-Large and on the toy model, the toy model's privacy runs with ε at each noise level,
 # and the rank-1 simulation: how fast the angle to the true direction shrinks, and the extra loss that partial
 # participation leaves next to the formula.
@@ -2295,7 +2329,7 @@ if not glue_pp and not toy_pp and not dp_runs and not rank1:
 
 
 # %% [markdown]
-# ### 38. Graphs: speed
+# ### 39. Graphs: speed
 # The time of one training step as each technique is added (from `bench`), with the speed-up against plain fp32
 # training.
 
@@ -2327,7 +2361,7 @@ if not benches:
 
 
 # %% [markdown]
-# ### 39. Text for the draft
+# ### 40. Text for the draft
 # All the tables above in one text that asks for the report draft to be filled in with them. It is saved as
 # `OUT_DIR/draft_results.md` next to the `figures` folder.
 

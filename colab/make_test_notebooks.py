@@ -40,15 +40,15 @@ TESTS = [
      'model, and a paused and resumed run against one without a pause', 'Appendix B', '4 min', [0], ()),
     ('bench', '02_bench', 'Speed benchmark of the course techniques',
      'the time of one training step on RTE, MRPC and MNLI as each technique is added: mixed precision, fused '
-     'attention, dynamic padding and the frozen-layer cache', 'Section 5.4, Table 6 and Appendix G', '15 min', [0], ()),
+     'attention, dynamic padding and the frozen-layer cache', 'Section 5.5, Table 7 and Appendix G', '15 min', [0], ()),
     ('toy', '03_toy', 'MNIST toy model',
      "the 31 runs of the paper's MNIST toy model: learning-rate sweeps, Figure 2 with three seeds, rates above the "
      'grid, partial participation with 50 clients and its fixes, and differential privacy, with record-level clipping '
      'alone in the last three runs',
-     'Sections 4.1, 5.1 and 5.2, Figures 1, 3 and 4, Tables 2, 5 and 11', '1 h', [0], ()),
+     'Sections 4.1, 5.2 and 5.3, Figures 1, 2 and 6, Tables 2, 6 and 13', '1 h', [0], ()),
     ('rank1', '04_rank1', 'Rank-1 model under partial participation',
      "a simulation of the paper's Algorithm 2 on the rank-1 model with 50 clients, where the b-step and the a-step "
-     'use different random groups of clients', 'Section 5.3 and Appendix F', 'seconds (no GPU needed)', [0], ()),
+     'use different random groups of clients', 'Section 5.4 and Appendix F', 'seconds (no GPU needed)', [0], ()),
     ('rte_tune', '05_rte_tune', 'RTE: learning-rate tuning',
      "every rate of the paper's grid for each method on RTE with 20 clients, seed 0 and half the rounds, scored on a "
      'held-out tenth of the training set (24 runs)', 'Appendix A', '7 h', [0], ()),
@@ -74,11 +74,11 @@ TESTS = [
     ('rte_partial', '12_rte_partial', 'RTE with partial participation',
      '50 clients that each join a round with probability 1, 0.5 or 0.2, for the three methods and for RoLoRA and '
      'FedAvg-LoRA with server momentum (15 runs per seed, 3 of them shared with Table 1). We ran seeds 1 and 2 on an '
-     'A100', 'Section 5.1, Appendix E and Table 11', '6 h per seed', [0], ('rte',)),
+     'A100', 'Section 5.2, Appendix E and Table 12', '6 h per seed', [0], ('rte',)),
     ('mnli_partial', '13_mnli_partial', 'MNLI with partial participation',
      '50 MNLI clients that each join a round with probability 1, 0.5 or 0.2, for the three methods and for RoLoRA and '
      'FedAvg-LoRA with server momentum (15 runs per seed, 3 of them shared with Table 1). We ran its new runs on an '
-     'A100, where they took about 5 hours per seed', 'Section 5.1, Appendix E and Table 11', '20 h per seed', [0],
+     'A100, where they took about 5 hours per seed', 'Section 5.2, Appendix E and Table 12', '20 h per seed', [0],
      ('rte', 'mnli')),
     ('dp_try', '14_dp', 'Differential privacy on RoBERTa-Large',
      'RoLoRA with 50 clients and 20% participation, with client-level privacy on RTE (DP-FedAvg, clipped at the '
@@ -86,20 +86,20 @@ TESTS = [
      'the same clipping but no noise, and FedAvg-LoRA and FFA-LoRA with the same record-level privacy on MNLI (6 runs '
      'per seed, 1 of them shared with RTE with partial participation). We ran seeds 1 and 2, the MNLI runs without '
      'noise, the runs of FedAvg-LoRA and FFA-LoRA and a repeat of RoLoRA\'s seed 0 on MNLI on an L4',
-     'Section 5.2, Appendix E and Table 13', '8 h per seed', [0], ('rte', 'mnli')),
+     'Section 5.3, Appendix E and Table 14', '8 h per seed', [0], ('rte', 'mnli')),
     ('rte_head', '15_rte_head', 'RTE with a trained classifier head',
      'RTE with 20 clients as in Table 1, but every client also trains the classifier head and the server averages it '
-     '(3 runs per seed)', 'Section 4.4, Appendix D and Table 10', '1.5 h per seed', [0], ('rte',)),
+     '(3 runs per seed)', 'Section 4.4, Appendix D and Table 11', '1.5 h per seed', [0], ('rte',)),
     ('rte_steps', '16_rte_steps', 'RTE with 70 local steps per round',
      'RTE with 20 clients and 70 local steps per round instead of 20, reading the paper\'s "20 epochs" literally '
-     '(3 runs per seed)', 'Section 4.4, Appendix D and Table 10', '5 h per seed', [0], ('rte',)),
+     '(3 runs per seed)', 'Section 4.4, Appendix D and Table 11', '5 h per seed', [0], ('rte',)),
     ('rte_rounds', '17_rte_rounds', 'RTE with 150 rounds',
      'RTE with 20 clients and 150 rounds instead of 30 (3 runs per seed). We ran RoLoRA on an A100 and repeated it on '
-     'a T4', 'Section 4.4, Appendix D and Table 10', '7 h per seed', [0],
+     'a T4', 'Section 4.4, Appendix D and Table 11', '7 h per seed', [0],
      ('rte',)),
     ('mnli_lr', '18_mnli_lr', 'MNLI with a larger learning rate',
      'MNLI with 50 clients as in Table 1, at the next rate of the grid above the tuned one (3 runs per seed)',
-     'Section 4.4, Appendix D and Table 10', '5 h per seed', [0], ('rte', 'mnli')),
+     'Section 4.4, Appendix D and Table 11', '5 h per seed', [0], ('rte', 'mnli')),
     ('mnli_authors', '19_mnli_authors', "MNLI with the authors' LoRA",
      "MNLI with 50 clients as in Table 1, but with the LoRA of the authors' OpenReview code: W_q and W_v of all 24 "
      'layers and rank 8 instead of the top layers and rank 4 of the paper\'s Table 7 (3 runs per seed)',
@@ -112,7 +112,12 @@ TESTS = [
      'or L4', 'Section 4.4', '27 h per seed', [0], ('rte', 'mnli')),
     ('block_partial', '22_block_partial', 'B, B, A, A schedule with partial participation',
      'RoLoRA that trains B for two rounds and then A for two, on RTE and MNLI with 50 clients that each join a round '
-     'with probability 0.2 (2 runs per seed)', 'Section 5.1', '2.5 h per seed', [0], ('rte', 'mnli')),
+     'with probability 0.2 (2 runs per seed)', 'Section 5.2 and Table 12', '2.5 h per seed', [0], ('rte', 'mnli')),
+    ('adamw_chain', '25_adamw_chain', 'AdamW on the clients, and clients in a chain',
+     "the settings where RoLoRA stays on the plateau, with AdamW instead of SGD on the clients (tag `adam`), and with "
+     "clients that train one after another as in the authors' released code (tag `leak<N>`) (16 runs per seed). We ran "
+     'it on an A100, several runs at the same time', 'Sections 4.5 and 5.1, Tables 5 and 16 and Appendix I',
+     '25 h per seed', [0], ()),
 ]
 TARGET = {'check': 'CHECK_RUNS = ', 'bench': 'BENCH_VARIANTS = ', 'toy': 'toy_todo = ', 'rank1': 'RANK1 = dict('}
 ALSO = {'check': ('TOY_D, TOY_R', "mnist_dir = ", 'toy_todo = ')}   # the check reads the file the toy cells write
@@ -129,10 +134,10 @@ EXTRA = {'mnli_dirichlet': [0, 1, 2], 'rte_partial': [0, 1, 2], 'mnli_partial': 
 
 
 def logs():
-    """Every RoBERTa-Large log by run name, the later folder winning: glue, then lr_fix/glue, then final/glue. The
-    repeats on another GPU in gpu_check have their own names."""
+    """Every RoBERTa-Large log by run name, the later folder winning: glue, then lr_fix/glue, then final/glue,
+    then adamw_chain/glue. The repeats on another GPU in gpu_check have their own names."""
     runs = {}
-    for folder in ('glue', 'lr_fix/glue', 'final/glue', 'gpu_check'):
+    for folder in ('glue', 'lr_fix/glue', 'final/glue', 'gpu_check', 'adamw_chain/glue'):
         for path in sorted(glob.glob(os.path.join(RESULTS, folder, '*.json'))):
             with open(path) as f:
                 d = json.load(f)
@@ -144,6 +149,8 @@ def logs():
 def test_of(s):
     """The test a RoBERTa-Large run belongs to, from its settings."""
     task, m = s['task'], s['method']
+    if s.get('tag') == 'adam' or (s.get('tag') or '').startswith('leak'):
+        return 'adamw_chain'
     if s.get('layers') or s.get('rank'):
         if s.get('prec') == 'fp32':
             return 'mnli_authors_fp32'
@@ -375,8 +382,8 @@ def main():
         raise AssertionError('TESTS must list every RUN entry once, in the order of RUN_ENTRIES')
     os.makedirs(OUT, exist_ok=True)
     runs = logs()
-    for number, test in enumerate(TESTS, 1):
-        name, n, defined, titles = build(test, number, src, runs)
+    for test in TESTS:      # the README also counts two tests without a notebook of their own, 23 and 24
+        name, n, defined, titles = build(test, int(test[1][:2]), src, runs)
         print(f'{name}: {n} code cells, {len(defined)} functions and classes; cells: ' + ' | '.join(titles))
     print('all checks passed')
 

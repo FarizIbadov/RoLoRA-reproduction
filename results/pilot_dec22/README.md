@@ -1,6 +1,6 @@
 # Schedules for A (22 December)
 
-How much does RoLoRA need to train A? These runs belong to Section 5.5 and Appendix H of the report. They use one Colab A100, fp16 and our LoRA (rank 4). The training code is `colab/rolora_colab.py`; the run tag in each file name sets the schedule.
+How much does RoLoRA need to train A? These runs belong to Section 5.6 and Appendix H of the report. They use one Colab A100, fp16 and our LoRA (rank 4). The training code is `colab/rolora_colab.py`; the run tag in each file name sets the schedule.
 
 | Tag | Schedule |
 |:--|:--|

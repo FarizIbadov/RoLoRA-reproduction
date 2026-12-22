@@ -1,0 +1,21 @@
+fedavg: round, client | A and B at the start | A and B at the end | sends
+1 1 | 2f2a89 1ceaf7 | 97e52c c1c1ee | lora_A and lora_B
+1 2 | 2f2a89 1ceaf7 | 313960 15db8e | lora_A and lora_B
+1 3 | 2f2a89 1ceaf7 | bbd078 5423cf | lora_A and lora_B
+1 4 | 2f2a89 1ceaf7 | ab374f 0ef1a9 | lora_A and lora_B
+2 1 | d63bd5 ac1765 | 85913f db741b | lora_A and lora_B
+2 2 | d63bd5 ac1765 | bbca55 a4f805 | lora_A and lora_B
+2 3 | d63bd5 ac1765 | 8e6d20 59217d | lora_A and lora_B
+2 4 | d63bd5 ac1765 | 22c4a9 830bc5 | lora_A and lora_B
+3 1 | a2b562 0d113a | 577105 c056cb | lora_A and lora_B
+3 2 | a2b562 0d113a | 5cdb00 156da5 | lora_A and lora_B
+3 3 | a2b562 0d113a | a24400 05fe51 | lora_A and lora_B
+3 4 | a2b562 0d113a | f6451c 695bd4 | lora_A and lora_B
+4 1 | a4400c 33d750 | 4f3ea0 48a4e7 | lora_A and lora_B
+4 2 | a4400c 33d750 | 5535f6 ee2837 | lora_A and lora_B
+4 3 | a4400c 33d750 | a29591 545cf9 | lora_A and lora_B
+4 4 | a4400c 33d750 | c1e038 c3b4ee | lora_A and lora_B
+5 1 | d171b1 5f9fc8 | f4a68b 4b544d | lora_A and lora_B
+5 2 | d171b1 5f9fc8 | 22f3f0 d6e1d0 | lora_A and lora_B
+5 3 | d171b1 5f9fc8 | 505872 1f479c | lora_A and lora_B
+5 4 | d171b1 5f9fc8 | 2f96da 8e5f08 | lora_A and lora_B
