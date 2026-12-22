@@ -6,19 +6,20 @@ Usage: python make_figures.py            # writes ../figures/*.svg|png and ../re
 
 Each figure is drawn at the width it is printed in the report (FIG_W inches), so its text keeps the
 sizes set below, and it is saved with equal space left and right, so it sits centered on the page.
-The final report (report/main_report.md) has every figure one column wide:
+The final report has every figure one column wide, except Figures 9 and 13:
   Figure 1   toy_curves_col     toy model, accuracy over the rounds (results/toy_colab)
   Figure 2   toy_lr_col         toy model, accuracy for each learning rate (results/toy_colab)
   Figure 3   glue_curves_col    RoBERTa-Large, accuracy over the rounds, seed 0 (results/glue, lr_fix/glue)
   Figure 4   dirichlet_col      MNLI with the labels split over 10 clients (results/final/glue)
-  Figure 5   partial_glue_col   RoBERTa-Large with partial participation (results/final/glue)
-  Figure 6   toy_privacy_col    toy model with differential privacy (results/toy_colab)
-  Figure 7   privacy_glue_col   RoLoRA on RoBERTa-Large with differential privacy (results/final/glue)
+  Figure 5   adamw_col          MNLI with 50 clients, AdamW against SGD on the clients, and the chain (results/adamw_chain/glue)
+  Figure 6   partial_glue_col   RoBERTa-Large with partial participation (results/final/glue)
+  Figure 7   toy_privacy_col    toy model with differential privacy (results/toy_colab)
   Figure 8   rank1_col          rank-1 simulation under partial participation (results/rank1.json)
   Figure 9   equal_bytes        accuracy at equal megabytes (results/glue, results/final/glue)
   Figure 10  agg_error_col      FedAvg-LoRA's aggregation error (results/glue, lr_fix/glue)
   Figure 11  one_setting_col    RTE with 20 clients, one setting changed at a time (results/final/glue)
-  (slides)   adamw_chain        AdamW against SGD, and RoLoRA's clients in a chain (results/adamw_chain/glue)
+  Figure 12  privacy_glue_col   RoBERTa-Large with record-level privacy (results/final/glue)
+  Figure 13  adamw_chain        AdamW against SGD, and RoLoRA's clients in a chain, all three settings (results/adamw_chain/glue)
   (new)      instability_col    loss spikes on MNLI with 3 clients, and RoLoRA's A updates against its B updates
 The extended draft (report/draft_base.md) uses these and three figures across both columns, glue_accuracy_wide,
 toy_privacy_wide and rank1_wide.
@@ -966,6 +967,33 @@ def fig_adamw():
         save(fig, 'adamw_chain')
 
 
+def fig_adamw_col():
+    """MNLI with 50 clients (Section 5.1), one column wide: AdamW against SGD on the clients, the mean of three seeds,
+    RoLoRA with SGD and its clients in a chain (seed 0), and the paper's final values."""
+    def curve(name):
+        runs = [r for r in (newest(name.format(s=s)) for s in (0, 1, 2)) if r]
+        return runs[0]['eval_round'], np.array([r['test'] for r in runs]).mean(0)
+
+    sgd, chain = dict(lw=1.0, ls=(0, (1.5, 1.5))), dict(lw=1.2, ls=(0, (5, 1.5)), color=COLOR['high'])
+    with plt.rc_context(SMALL):
+        fig, ax = plt.subplots(figsize=(COL_W, 1.95))
+        layout(fig, 1, 1, left=0.4, right=0.14, top=0.08, bottom=0.82, wgap=0)
+        ax.axhline(MAJORITY['mnli'], zorder=1, **MAJ_LINE)
+        for m in METHODS:
+            ax.plot(*curve(f'mnli_c50_{m}_lr{GLUE_LR["mnli"][m]:g}_s{{s}}'), color=COLOR[m], zorder=2, **sgd)
+            ax.plot(*curve(f'mnli_c50_{m}_lr0.0005_tagadam_fp16_s{{s}}'), color=COLOR[m], lw=1.4, zorder=4)
+            ax.plot(30.6, PAPER['mnli', 50][m], marker='D', ms=3.8, mfc='white', mec=COLOR[m], mew=1.0, clip_on=False, zorder=5)
+        ax.plot(*curve('mnli_c50_rolora_lr0.005_tagleak50_fp16_s{s}'), zorder=3, **chain)
+        ax.set_xlim(0, 30)
+        ax.set_xticks(range(0, 31, 5))
+        accuracy_axis(ax, 20)
+        ax.set_xlabel('round')
+        ax.set_ylabel('test accuracy (%)')
+        rows_legend(fig, [method_lines(), [Line2D([], [], label='AdamW', color=TEXT2, lw=1.4), Line2D([], [], label='SGD', color=TEXT2, **sgd),
+                                           Line2D([], [], label='RoLoRA, SGD, chain', **chain)], [paper_point(), maj_handle()]])
+        save(fig, 'adamw_col')
+
+
 def main():
     summary = {}
     fig_toy_curves(summary)
@@ -987,6 +1015,7 @@ def main():
     fig_glue_accuracy_wide()
     fig_rank1_wide()
     fig_adamw()
+    fig_adamw_col()
     high_lr_summary(summary)
     fig_instability_col(summary)
     with open(os.path.join(RES, 'summary.json'), 'w') as f:
@@ -997,8 +1026,9 @@ def main():
 if __name__ == '__main__':
     if sys.argv[1:] == ['instability']:   # only the instability figure and table, the other files stay as they are
         fig_instability_col({})
-    elif sys.argv[1:] == ['adamw']:   # only the AdamW and chain figure
+    elif sys.argv[1:] == ['adamw']:   # only the AdamW and chain figures
         fig_adamw()
+        fig_adamw_col()
     elif sys.argv[1:] == ['equal_bytes']:   # only the equal-megabytes figure
         fig_equal_bytes({})
     else:

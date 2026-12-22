@@ -16,10 +16,10 @@ Test accuracy (%) after the last round:
 | RTE, 50 clients, 12 rounds | FedAvg-LoRA | 49.82 | – | 54.15 (seed 0) | 52.23 ± 1.10 |
 | RTE, 50 clients, 12 rounds | FFA-LoRA | 50.54 | – | 78.70 (seed 0) | 55.72 ± 1.99 |
 | RTE, 50 clients, 12 rounds | RoLoRA | 51.99 | 70.40 (seed 0) | 78.34 (seed 0) | 75.57 ± 2.88 |
-| MNLI, 50 clients, 30 rounds | FedAvg-LoRA | 48.03 | 82.80 (seed 0) | – | 52.64 ± 15.07 |
-| MNLI, 50 clients, 30 rounds | FFA-LoRA | 34.76 | 75.65 (seed 0) | – | 69.97 ± 5.57 |
-| MNLI, 50 clients, 30 rounds | RoLoRA | 33.62 | 79.07 (seed 0) | 84.35 (seed 0) | 82.98 ± 3.36 |
+| MNLI, 50 clients, 30 rounds | FedAvg-LoRA | 48.03 | 83.30 ± 0.88 | – | 52.64 ± 15.07 |
+| MNLI, 50 clients, 30 rounds | FFA-LoRA | 34.76 | 75.56 ± 2.28 | – | 69.97 ± 5.57 |
+| MNLI, 50 clients, 30 rounds | RoLoRA | 33.62 | 78.52 ± 1.23 | 84.35 (seed 0) | 82.98 ± 3.36 |
 
-RoLoRA with AdamW on RTE with 20 clients and half the rounds (seed 0) reaches 52.7% at the rate 0.0001. RoLoRA with AdamW on RTE with 20 clients and half the rounds (seed 0) reaches 63.5% at the rate 0.0002.
+RoLoRA with AdamW on RTE with 20 clients and half the rounds (seed 0) reaches 52.7% at the rate 0.0001. RoLoRA with AdamW on RTE with 20 clients and half the rounds (seed 0) reaches 63.5% at the rate 0.0002. The chain at the rate 0.01 ends at 47.29 (seed 0) on RTE with 50 clients, so it is less stable at a larger rate.
 
 We do not know which version of the code gave the numbers in the paper, so the chain is a likely reason for the gap between the paper and our runs, not a proven one. AdamW helps all three methods, not only RoLoRA.

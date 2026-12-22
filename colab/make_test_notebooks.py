@@ -45,7 +45,7 @@ TESTS = [
      "the 31 runs of the paper's MNIST toy model: learning-rate sweeps, Figure 2 with three seeds, rates above the "
      'grid, partial participation with 50 clients and its fixes, and differential privacy, with record-level clipping '
      'alone in the last three runs',
-     'Sections 4.1, 5.2 and 5.3, Figures 1, 2 and 6, Tables 2, 6 and 13', '1 h', [0], ()),
+     'Sections 4.1, 5.2 and 5.3, Figures 1, 2 and 7, Tables 2, 6 and 13', '1 h', [0], ()),
     ('rank1', '04_rank1', 'Rank-1 model under partial participation',
      "a simulation of the paper's Algorithm 2 on the rank-1 model with 50 clients, where the b-step and the a-step "
      'use different random groups of clients', 'Section 5.4 and Appendix F', 'seconds (no GPU needed)', [0], ()),

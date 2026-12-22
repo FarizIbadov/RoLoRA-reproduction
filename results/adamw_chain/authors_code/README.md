@@ -14,6 +14,15 @@ The script runs the program on a CPU with a very small RoBERTa and 4 clients. It
 
 QNLI, 50 clients, 20 local steps, SGD at 0.005, LoRA with rank 8 in all 24 layers, fp32, one seed (the program's own). We run it as released, and once more with `share_local_model` turned off, so that the clients train in parallel. The accuracy is the average over the 50 clients' parts of the QNLI validation set (5,463 questions).
 
+| After round | As released (chain) | Parallel clients |
+|--:|--:|--:|
+| 5 | 80.12 | – |
+| 10 | 87.79 | – |
+
+Always giving the most common answer scores 50.5%. The paper reports 90.00% for RoLoRA with 50 clients on QNLI.
+
+The run as released ended after round 10, because the GPU, which it shared with our other runs, was out of memory. [`qnli_chain_log.txt`](qnli_chain_log.txt) holds its evaluation lines.
+
 ## What the runs need
 
 * The authors' code in one folder. Its Python files are the public [FederatedScope](https://github.com/alibaba/FederatedScope), branch `llm`, commit `7f086944c57f85c7594bde44d4f6b981f0de6845`, plus the authors' changes.

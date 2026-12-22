@@ -1,0 +1,6 @@
+Authors' program (RoLoRA-code.zip), its own QNLI configuration: 50 clients, 20 local steps, SGD 0.005, weight decay 2e-4, 30 rounds, share_local_model: True.
+Run on Colab (A100) on 2026-12-22/23 with eval.count_flops False. Weighted averages of the server log:
+2026-12-22 22:15:40  after round  5: test_acc 0.801208 (test_avg_loss 0.507212), val_acc 0.794847 (val_avg_loss 0.519670)
+2026-12-22 22:45:14  after round 10: test_acc 0.877906 (test_avg_loss 0.316598), val_acc 0.857824 (val_avg_loss 0.368759)
+The run ended after round 10 because the GPU, shared with other runs, was out of memory (torch.cuda.OutOfMemoryError).
+Paper, QNLI with 50 clients after 30 rounds: 90.00
