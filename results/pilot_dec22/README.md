@@ -1,35 +1,44 @@
-# Schedules for A and B (22 December, in progress)
+# Schedules for A (22 December)
 
-How long does RoLoRA need to train A? These runs use one Colab A100, fp16 and our LoRA (rank 4). The training code is `colab/rolora_colab.py`; the run tag in each file name sets the schedule.
+How much does RoLoRA need to train A? These runs belong to Section 5.5 and Appendix H of the report. They use one Colab A100, fp16 and our LoRA (rank 4). The training code is `colab/rolora_colab.py`; the run tag in each file name sets the schedule.
 
 | Tag | Schedule |
 |:--|:--|
-| none | plain RoLoRA (B, A, B, A, ...) or FedAvg-LoRA |
-| `sw45` | train A and B together until the validation accuracy reaches 45%, then alternate as RoLoRA does |
-| `swf45` | the same start, then freeze A and train only B |
-| `stall0.01` | the switch rule of ReverseAdaptive (arXiv 2609.13512): after round 5, freeze A once the training loss improves by less than 1% in a round. We test only this rule, not the full method |
+| none | FedAvg-LoRA, FFA-LoRA or plain RoLoRA |
+| `stall0.01` | the switch rule of ReverseAdaptive (arXiv 2609.13512): train both matrices, and after round 5 freeze A once the training loss improves by less than 1% in a round. We test only this rule, not the full method |
+| `swf45` | train both matrices until the validation accuracy reaches 45%, then freeze A |
+| `sw45` | the same start, then alternate as RoLoRA does |
 | `warm15` | only B for 15 rounds, then alternate |
 | `scl`, `sclf<floor>` | the gradient of the trained matrix is multiplied by the inverse Gram matrix of the frozen one |
 
-## MNLI, 20 clients, 75 rounds, rate 0.02: test accuracy (%), seeds 0 / 1 / 2
+## MNLI, 20 clients, 75 rounds, rate 0.02: test accuracy (%)
 
-| Schedule | At 43.9 MB per client | At the end | MB at the end |
-|:--|:--|:--|:--|
-| FedAvg-LoRA | 70.7 / 57.9 / 63.1 | 81.5 / 80.4 / 81.6 | 87.9 |
-| RoLoRA | 68.7 / 60.3 / 62.1 | 68.7 / 60.3 / 62.1 | 43.9 |
-| `sw45` | 35.4 / 58.7 / 50.9 | 32.8 / 74.0 / 73.9 | 55.7 / 61.6 / 61.6 |
-| `swf45` | 74.0 / 66.5 / 69.5 | 77.5 / 76.9 / 77.0 | 55.7 / 61.6 / 61.6 |
-| `stall0.01` | 75.8 / 73.0 / running | 76.7 / 74.7 / running | 47.5 |
+| A is trained in | After 43.9 MB per client, seeds 0 / 1 / 2 | Mean | After 75 rounds | MB in total |
+|:--|:--|:--|:--|:--|
+| never (FFA-LoRA) | 75.9 / 70.7 / 74.6 | 73.7 ± 2.7 | 73.7 ± 2.7 | 43.9 |
+| the first 6 rounds (`stall0.01`) | 75.8 / 73.0 / 71.7 | 73.5 ± 2.1 | 75.0 ± 1.6 | 47.5 |
+| the first 20 to 30 rounds (`swf45`) | 74.0 / 66.6 / 69.6 | 70.1 ± 3.7 | 77.1 ± 0.3 | 55.7 to 61.6 |
+| the first 20 to 30 rounds, then every second (`sw45`) | 35.4 / 58.8 / 50.9 | 48.4 ± 11.9 | 60.2 ± 23.8 | 55.7 to 61.6 |
+| every second round (RoLoRA) | 68.7 / 60.3 / 62.1 | 63.7 ± 4.4 | 63.7 ± 4.4 | 43.9 |
+| every round (FedAvg-LoRA) | 70.9 / 58.3 / 63.4 | 64.2 ± 6.3 | 81.2 ± 0.7 | 87.9 |
 
-- `sw45` and `swf45` are the same run up to the switch. Freezing A then ends higher than alternating in all three seeds.
-- `stall0.01`, which trains A in the first 6 rounds only, is ahead of `swf45` at equal megabytes in both finished seeds.
+- At equal megabytes never training A beats RoLoRA in every seed, by 7 to 13 points.
+- `sw45` and `swf45` are the same run up to the switch. Freezing A then ends higher than alternating in every seed.
 - At an equal number of rounds FedAvg-LoRA is still the best.
-- FFA-LoRA (55.1% on average at 43.9 MB) ran at the rate 0.01, the largest rate in its search. Its runs at 0.02 are still missing, so it is not clear yet that training A at the start helps.
+- FFA-LoRA's 55.2% in Table 3 of the report ran at the rate 0.01, the largest rate in its search. Validation accuracy also prefers 0.02.
 - FedAvg-LoRA and RoLoRA with seeds 1 and 2 are in `results/final/glue/`.
 
 ## Non-IID MNLI, 10 clients, 150 rounds, rate 0.02
 
-`swf45` ends at 80.6 / 79.7 / 81.0% after 105.9 / 111.8 / 105.9 MB, without a collapse. At the same megabytes the earlier FedAvg-LoRA runs (L4) are about as good. FedAvg-LoRA on the same A100 is still running.
+| Schedule | After 88 MB per client | At the end of `swf45` (105.9 / 111.8 / 105.9 MB) |
+|:--|:--|:--|
+| `swf45` | 79.3 ± 0.7 | 80.4 ± 0.7 |
+| FedAvg-LoRA | 78.9 ± 1.2 | 80.9 ± 1.0 |
+| FFA-LoRA, rate 0.01 (L4) | 77.6 ± 1.1 | |
+| RoLoRA, rate 0.01 (L4) | 78.7 ± 1.9 | |
+| RoLoRA, rate 0.02 (L4) | 60.7 ± 22.7 | |
+
+Here the schedules tie, apart from RoLoRA at 0.02. FFA-LoRA at 0.02 was not run on this split. The L4 runs are in `results/final/glue/` and, for seed 0, in `results/gpu_check/`.
 
 ## Pilots with seed 0
 
