@@ -36,7 +36,7 @@ Every test of our report has its own Colab notebook in [`notebooks/`](notebooks)
 | 22 | [`22_block_partial`](notebooks/22_block_partial.ipynb) | RoLoRA with the order B, B, A, A on RTE and MNLI, 50 clients, 20% participation | Section 5.2, Table 12 | done, seeds 0, 1 and 2 (6 runs, on an A100) |
 | 24 | [`19_mnli_authors`](notebooks/19_mnli_authors.ipynb) | RTE with 20 clients and the LoRA of the authors' code, at the tuned rates and at the next larger ones, run with the code of test 19 | Section 4.4 | done, seeds 0, 1 and 2 at the tuned rates, seed 0 at the larger ones (12 runs, on an A100) |
 | 23 | [`RoLoRA_lr_fix`](colab/RoLoRA_lr_fix.ipynb) | MRPC reruns at the corrected learning rates, and RTE with 20 clients at 0.05 and 0.1 | Appendix D | done, 12 runs |
-| 25 | [`25_adamw_chain`](notebooks/25_adamw_chain.ipynb) | the settings where RoLoRA stays on the plateau, with AdamW instead of SGD on the clients, and with clients that train in a chain as in the authors' released code | Sections 4.5 and 5.1, Tables 5 and 16 | done, 59 runs (on an A100), see [`results/adamw_chain`](results/adamw_chain) |
+| 25 | [`25_adamw_chain`](notebooks/25_adamw_chain.ipynb) | the settings where RoLoRA stays on the plateau, with AdamW instead of SGD on the clients, and with clients that train in a chain as in the authors' released code | Sections 4.5 and 5.1, Tables 5 and 16 | done, 66 runs (on an A100), see [`results/adamw_chain`](results/adamw_chain) |
 
 ## Results
 
