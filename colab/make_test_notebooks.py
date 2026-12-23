@@ -150,7 +150,7 @@ def logs():
 def test_of(s):
     """The test a RoBERTa-Large run belongs to, from its settings."""
     task, m = s['task'], s['method']
-    if s.get('tag') == 'adam' or (s.get('tag') or '').startswith('leak'):
+    if s.get('tag') in ('adam', 'rms', 'sgdm') or (s.get('tag') or '').startswith('leak'):
         return 'adamw_chain'
     if s.get('layers') or s.get('rank'):
         if s.get('prec') == 'fp32':

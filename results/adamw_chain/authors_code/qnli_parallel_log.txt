@@ -1,0 +1,9 @@
+Authors' program (RoLoRA-code.zip), its own QNLI configuration: 50 clients, 20 local steps, SGD 0.005, weight decay 2e-4, 30 rounds, but with share_local_model: False.
+Run on Colab (A100) on 2026-12-23 with eval.count_flops False. The clients share the frozen weights in memory (run_qnli.py). Weighted averages of the server log:
+2026-12-22 23:24:37  after round  5: test_acc 0.484166 (test_avg_loss 0.698581), val_acc 0.500954 (val_avg_loss 0.693345)
+2026-12-22 23:57:54  after round 10: test_acc 0.486180 (test_avg_loss 0.697102), val_acc 0.503817 (val_avg_loss 0.692183)
+2026-12-23 00:30:38  after round 15: test_acc 0.507414 (test_avg_loss 0.694518), val_acc 0.521947 (val_avg_loss 0.690717)
+2026-12-23 01:01:58  after round 20: test_acc 0.528281 (test_avg_loss 0.691718), val_acc 0.531489 (val_avg_loss 0.687742)
+2026-12-23 01:33:14  after round 25: test_acc 0.549149 (test_avg_loss 0.689016), val_acc 0.551527 (val_avg_loss 0.685611)
+2026-12-23 01:58:39  after round 30: test_acc 0.550979 (test_avg_loss 0.686681), val_acc 0.544847 (val_avg_loss 0.684248)
+All 30 rounds finished. Always giving the most common answer scores 50.5. Paper, QNLI with 50 clients after 30 rounds: 90.00

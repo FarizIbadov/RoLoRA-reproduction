@@ -19,10 +19,13 @@ QNLI, 50 clients, 20 local steps, SGD at 0.005, LoRA with rank 8 in all 24 layer
 | 5 | 80.12 | 48.42 |
 | 10 | 87.79 | 48.62 |
 | 15 | – | 50.74 |
+| 20 | – | 52.83 |
+| 25 | – | 54.91 |
+| 30 | – | 55.10 |
 
 Always giving the most common answer scores 50.5%. The paper reports 90.00% for RoLoRA with 50 clients on QNLI.
 
-The run as released ended after round 10, because the GPU, which it shared with our other runs, was out of memory. [`qnli_chain_log.txt`](qnli_chain_log.txt) holds its evaluation lines.
+The run as released ended after round 10, because the GPU, which it shared with our other runs, was out of memory. [`qnli_chain_log.txt`](qnli_chain_log.txt) holds its evaluation lines, and [`qnli_parallel_log.txt`](qnli_parallel_log.txt) those of the run with parallel clients, which finished.
 
 ## What the runs need
 

@@ -24,7 +24,22 @@ When each client joins a round with probability 0.2 (Section 5.2, Table 12 and F
 
 | Setting | Method | SGD | AdamW |
 |:--|:--|--:|--:|
+| MNLI, 50 clients, 150 rounds | FedAvg-LoRA | 84.6 ± 0.4 | 86.37 (seed 0) |
 | MNLI, 50 clients, 150 rounds | RoLoRA | 67.7 ± 23.5 | 85.70 ± 0.34 |
+
+Two more settings, MNLI with the non-IID labels of Section 4.3 and MNLI with 20 clients (Table 16):
+
+| Setting | Method | SGD | AdamW | Paper |
+|:--|:--|--:|--:|--:|
+| MNLI, 10 clients, non-IID labels, 150 rounds | RoLoRA | 60.73 ± 22.73 (rate 0.02), 78.67 ± 1.92 (rate 0.01) | 83.37 ± 0.97 | 82.60 ± 0.69 |
+| MNLI, 20 clients, 75 rounds | RoLoRA | 64.46 ± 5.64 | 84.40 (seed 0) | 85.28 ± 1.04 |
+
+Which part of AdamW helps? RoLoRA on RTE with 20 clients, where SGD reaches 51.14 and AdamW at the rate 0.0005 78.34 ± 1.57 (Appendix I):
+
+| Clients train with | Test accuracy |
+|:--|--:|
+| AdamW without momentum (β1 = 0), rate 0.0005 (tag `rms`) | 77.98 (seed 0) |
+| SGD with momentum 0.9, rate 0.01 (tag `sgdm`) | 60.65 (seed 0) |
 
 RoLoRA with AdamW on RTE with 20 clients and half the rounds (seed 0) reaches 52.7% at the rate 0.0001. RoLoRA with AdamW on RTE with 20 clients and half the rounds (seed 0) reaches 63.5% at the rate 0.0002. The chain at the rate 0.01 ends at 47.29 (seed 0) on RTE with 50 clients, so it is less stable at a larger rate.
 
