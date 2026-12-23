@@ -20,6 +20,12 @@ Test accuracy (%) after the last round:
 | MNLI, 50 clients, 30 rounds | FFA-LoRA | 34.76 | 75.56 ± 2.28 | – | 69.97 ± 5.57 |
 | MNLI, 50 clients, 30 rounds | RoLoRA | 33.62 | 78.52 ± 1.23 | 84.35 (seed 0) | 82.98 ± 3.36 |
 
+When each client joins a round with probability 0.2 (Section 5.2, Table 12 and Figure 6):
+
+| Setting | Method | SGD | AdamW |
+|:--|:--|--:|--:|
+| MNLI, 50 clients, 150 rounds | RoLoRA | 67.7 ± 23.5 | 85.70 ± 0.34 |
+
 RoLoRA with AdamW on RTE with 20 clients and half the rounds (seed 0) reaches 52.7% at the rate 0.0001. RoLoRA with AdamW on RTE with 20 clients and half the rounds (seed 0) reaches 63.5% at the rate 0.0002. The chain at the rate 0.01 ends at 47.29 (seed 0) on RTE with 50 clients, so it is less stable at a larger rate.
 
 We do not know which version of the code gave the numbers in the paper, so the chain is a likely reason for the gap between the paper and our runs, not a proven one. AdamW helps all three methods, not only RoLoRA.

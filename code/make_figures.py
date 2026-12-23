@@ -12,7 +12,7 @@ The final report has every figure one column wide, except Figures 9 and 13:
   Figure 3   glue_curves_col    RoBERTa-Large, accuracy over the rounds, seed 0 (results/glue, lr_fix/glue)
   Figure 4   dirichlet_col      MNLI with the labels split over 10 clients (results/final/glue)
   Figure 5   adamw_col          MNLI with 50 clients, AdamW against SGD on the clients, and the chain (results/adamw_chain/glue)
-  Figure 6   partial_glue_col   RoBERTa-Large with partial participation (results/final/glue)
+  Figure 6   partial_glue_col   MNLI with partial participation, SGD, and RoLoRA with AdamW (results/final/glue, adamw_chain/glue)
   Figure 7   toy_privacy_col    toy model with differential privacy (results/toy_colab)
   Figure 8   rank1_col          rank-1 simulation under partial participation (results/rank1.json)
   Figure 9   equal_bytes        accuracy at equal megabytes (results/glue, results/final/glue)
@@ -382,7 +382,7 @@ def fig_glue_curves_col():
     if not tasks:
         return
     with plt.rc_context(SMALL):
-        h = 1.0 + 0.92 * len(tasks)
+        h = 1.0 + 0.8 * len(tasks)
         fig, axes = plt.subplots(len(tasks), 3, figsize=(COL_W, h), sharey=True, squeeze=False)
         layout(fig, len(tasks), 3, left=0.45, right=0.08, top=0.2, bottom=0.8, wgap=0.17, hgap=0.26)
         for row, task in zip(axes, tasks):
@@ -442,9 +442,9 @@ def fig_toy_privacy(form='grid'):
                                      gridspec_kw={'width_ratios': [len(levels) for levels in panels]})
             layout(fig, 1, len(kinds), left=0.5, right=0.1, top=0.3, bottom=0.68, wgap=0.3)
         elif col:
-            fig, axes = plt.subplots(len(kinds), 1, figsize=(COL_W, 0.84 + 0.72 * len(kinds) + 0.56 * (len(kinds) - 1)),
+            fig, axes = plt.subplots(len(kinds), 1, figsize=(COL_W, 0.84 + 0.62 * len(kinds) + 0.5 * (len(kinds) - 1)),
                                      sharey=True, squeeze=False)
-            layout(fig, len(kinds), 1, left=0.45, right=0.1, top=0.22, bottom=0.62, wgap=0.0, hgap=0.56)
+            layout(fig, len(kinds), 1, left=0.45, right=0.1, top=0.22, bottom=0.62, wgap=0.0, hgap=0.5)
         else:
             fig, axes = plt.subplots(2, 2, figsize=(FIG_W, 4.75), sharey=True)
             layout(fig, 2, 2, left=0.62, right=0.12, top=0.3, bottom=0.55, wgap=0.36, hgap=0.85)
@@ -557,7 +557,7 @@ def fig_dirichlet_col():
         return runs[0]['eval_round'], np.array([r['test'] for r in runs])
 
     with plt.rc_context(SMALL):
-        fig, ax = plt.subplots(figsize=(COL_W, 2.3))
+        fig, ax = plt.subplots(figsize=(COL_W, 2.06))
         layout(fig, 1, 1, left=0.4, right=0.3, top=0.1, bottom=0.9, wgap=0)
         ax.axhline(MAJORITY['mnli'], zorder=1, **MAJ_LINE)
         x, high = curves('mnli_c10_dir0.5_rolora_lr0.02_s{s}')
@@ -626,27 +626,31 @@ def fig_agg_error_col():
 
 
 def fig_partial_glue_col():
-    """MNLI with 50 clients under partial participation, three seeds (Table 12). RTE is in Appendix E only, because
-    almost no RTE run leaves the plateau."""
-    series = [('fedavg', False), ('ffa', False), ('rolora', False), ('fedavg', True), ('rolora', True)]
+    """MNLI with 50 clients under partial participation, three seeds (Table 12), with SGD on the clients, and RoLoRA
+    with AdamW on the clients. Server momentum is in Table 12 only, and RTE in Appendix E, because with SGD almost no RTE
+    run leaves the plateau."""
+    sgd = {m: [mean_std(three_seeds(f'mnli_c50{p}_{m}_lr{GLUE_LR["mnli"][m]:g}_s{{s}}')) for p in ('', '_p0.5', '_p0.2')]
+           for m in METHODS}
+    adamw = [three_seeds(f'mnli_c50{p}_rolora_lr0.0005_tagadam_fp16_s{{s}}') for p in ('', '_p0.2')]
+    line = dict(color=COLOR['rolora'], ls=(0, (4, 1.5)), marker='s', ms=3.8, mfc='white', mew=1.1, lw=1.3)
     with plt.rc_context(SMALL):
-        fig, ax = plt.subplots(figsize=(COL_W, 2.3))
-        layout(fig, 1, 1, left=0.4, right=0.06, top=0.1, bottom=0.85, wgap=0)
+        fig, ax = plt.subplots(figsize=(COL_W, 2.12))
+        layout(fig, 1, 1, left=0.4, right=0.06, top=0.1, bottom=0.69, wgap=0)
         ax.axhline(MAJORITY['mnli'], zorder=1, **MAJ_LINE)
-        for k, (m, mom) in enumerate(series):
-            acc = [mean_std(three_seeds(f'mnli_c50{p}_{m}_lr{GLUE_LR["mnli"][m]:g}'
-                                        + ('_mom0.9_slr0.1' if mom else '') + '_s{s}')) for p in ('', '_p0.5', '_p0.2')]
-            ax.errorbar(np.arange(3) + (k - 2) * 0.05, [a for a, _ in acc], [s for _, s in acc], color=COLOR[m],
-                        ls=':' if mom else '-', marker='o', ms=3.4, mfc='white' if mom else COLOR[m], lw=1.2,
-                        elinewidth=0.8, capsize=1.8, zorder=3)
+        for k, (m, acc) in enumerate(sgd.items()):
+            ax.errorbar(np.arange(3) + (k - 1.5) * 0.06, [a for a, _ in acc], [s for _, s in acc], color=COLOR[m], marker='o',
+                        ms=3.4, lw=1.2, elinewidth=0.8, capsize=1.8, zorder=3)
+        if len(adamw[1]) == 3:
+            acc = [mean_std(v) for v in adamw]
+            ax.errorbar(np.array([0, 2]) + 0.09, [a for a, _ in acc], [s for _, s in acc], elinewidth=0.8, capsize=1.8,
+                        zorder=4, **line)
         ax.set_xticks(range(3), ['all (30 rounds)', '50% (60)', '20% (150)'])
         ax.set_xlim(-0.3, 2.3)
         accuracy_axis(ax, 20)
         ax.set_xlabel('clients that join each round')
         ax.set_ylabel('test accuracy (%)')
-        momentum = [Line2D([], [], color=COLOR[m], ls=':', marker='o', ms=3.4, mfc='white', label=LABEL[m] + ' + mom.')
-                    for m in ('fedavg', 'rolora')]
-        rows_legend(fig, [method_lines(marker='o', ms=3.4), momentum, [maj_handle()]])
+        extra = [Line2D([], [], label='RoLoRA, AdamW', **line)] if len(adamw[1]) == 3 else []
+        rows_legend(fig, [method_lines(marker='o', ms=3.4), extra + [maj_handle()]])
         save(fig, 'partial_glue_col')
 
 
@@ -678,7 +682,7 @@ def fig_rank1_col():
     """The rank-1 simulation: extra loss against the number of clients per group, next to the formula."""
     rows = json.load(open(os.path.join(RES, 'rank1.json')))['rows']
     with plt.rc_context(SMALL):
-        fig, axes = plt.subplots(1, 2, figsize=(COL_W, 1.95))
+        fig, axes = plt.subplots(1, 2, figsize=(COL_W, 1.76))
         layout(fig, 1, 2, left=0.4, right=0.06, top=0.2, bottom=0.6, wgap=0.32)
         for ax, gamma in zip(axes, sorted({r['gamma'] for r in rows})):
             part = sorted((r for r in rows if r['gamma'] == gamma), key=lambda r: r['k'])
@@ -1029,6 +1033,7 @@ if __name__ == '__main__':
     elif sys.argv[1:] == ['adamw']:   # only the AdamW and chain figures
         fig_adamw()
         fig_adamw_col()
+        fig_partial_glue_col()
     elif sys.argv[1:] == ['equal_bytes']:   # only the equal-megabytes figure
         fig_equal_bytes({})
     else:
