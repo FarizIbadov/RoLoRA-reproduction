@@ -10,12 +10,12 @@ Test accuracy (%) after the last round:
 
 | Setting | Method | SGD, parallel (Table 3) | AdamW, parallel | SGD, chain | Paper |
 |:--|:--|--:|--:|--:|--:|
-| RTE, 20 clients, 30 rounds | FedAvg-LoRA | 53.67 | 76.90 (seed 0) | – | 51.87 ± 3.24 |
-| RTE, 20 clients, 30 rounds | FFA-LoRA | 51.62 | 80.51 (seed 0) | – | 57.16 ± 1.46 |
-| RTE, 20 clients, 30 rounds | RoLoRA | 51.14 | 80.14 (seed 0) | 80.51 (seed 0) | 78.82 ± 1.70 |
-| RTE, 50 clients, 12 rounds | FedAvg-LoRA | 49.82 | – | 54.15 (seed 0) | 52.23 ± 1.10 |
-| RTE, 50 clients, 12 rounds | FFA-LoRA | 50.54 | – | 78.70 (seed 0) | 55.72 ± 1.99 |
-| RTE, 50 clients, 12 rounds | RoLoRA | 51.99 | 70.40 (seed 0) | 78.34 (seed 0) | 75.57 ± 2.88 |
+| RTE, 20 clients, 30 rounds | FedAvg-LoRA | 53.67 | 76.90 ± 1.08 | – | 51.87 ± 3.24 |
+| RTE, 20 clients, 30 rounds | FFA-LoRA | 51.62 | 78.10 ± 2.35 | – | 57.16 ± 1.46 |
+| RTE, 20 clients, 30 rounds | RoLoRA | 51.14 | 78.34 ± 1.57 | 80.51 (seed 0) | 78.82 ± 1.70 |
+| RTE, 50 clients, 12 rounds | FedAvg-LoRA | 49.82 | 70.64 ± 2.56 | 54.15 (seed 0) | 52.23 ± 1.10 |
+| RTE, 50 clients, 12 rounds | FFA-LoRA | 50.54 | 64.50 ± 6.89 | 78.70 (seed 0) | 55.72 ± 1.99 |
+| RTE, 50 clients, 12 rounds | RoLoRA | 51.99 | 68.23 ± 1.91 | 78.34 (seed 0) | 75.57 ± 2.88 |
 | MNLI, 50 clients, 30 rounds | FedAvg-LoRA | 48.03 | 83.30 ± 0.88 | – | 52.64 ± 15.07 |
 | MNLI, 50 clients, 30 rounds | FFA-LoRA | 34.76 | 75.56 ± 2.28 | – | 69.97 ± 5.57 |
 | MNLI, 50 clients, 30 rounds | RoLoRA | 33.62 | 78.52 ± 1.23 | 84.35 (seed 0) | 82.98 ± 3.36 |

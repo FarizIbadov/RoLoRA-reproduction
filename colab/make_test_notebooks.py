@@ -114,10 +114,11 @@ TESTS = [
      'RoLoRA that trains B for two rounds and then A for two, on RTE and MNLI with 50 clients that each join a round '
      'with probability 0.2 (2 runs per seed)', 'Section 5.2 and Table 12', '2.5 h per seed', [0], ('rte', 'mnli')),
     ('adamw_chain', '25_adamw_chain', 'AdamW on the clients, and clients in a chain',
-     "the settings where RoLoRA stays on the plateau, with AdamW instead of SGD on the clients (tag `adam`), and with "
-     "clients that train one after another as in the authors' released code (tag `leak<N>`) (16 runs per seed). We ran "
+     "the settings where RoLoRA stays on the plateau or is unstable, with AdamW instead of SGD on the clients (tag "
+     "`adam`), and with clients that train one after another as in the authors' released code (tag `leak<N>`) (22 runs "
+     "per seed). We ran "
      'it on an A100, several runs at the same time', 'Sections 4.5 and 5.1, Tables 5 and 16 and Appendix I',
-     '25 h per seed', [0], ()),
+     '33 h per seed', [0], ()),
 ]
 TARGET = {'check': 'CHECK_RUNS = ', 'bench': 'BENCH_VARIANTS = ', 'toy': 'toy_todo = ', 'rank1': 'RANK1 = dict('}
 ALSO = {'check': ('TOY_D, TOY_R', "mnist_dir = ", 'toy_todo = ')}   # the check reads the file the toy cells write

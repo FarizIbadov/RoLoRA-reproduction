@@ -16,8 +16,9 @@ QNLI, 50 clients, 20 local steps, SGD at 0.005, LoRA with rank 8 in all 24 layer
 
 | After round | As released (chain) | Parallel clients |
 |--:|--:|--:|
-| 5 | 80.12 | – |
-| 10 | 87.79 | – |
+| 5 | 80.12 | 48.42 |
+| 10 | 87.79 | 48.62 |
+| 15 | – | 50.74 |
 
 Always giving the most common answer scores 50.5%. The paper reports 90.00% for RoLoRA with 50 clients on QNLI.
 

@@ -48,7 +48,7 @@
 # | `mnli_authors_lr` | the same at the next learning rate of the grid (3 runs per seed) | 9 h per seed |
 # | `mnli_authors_fp32` | `mnli_authors` in fp32, as in the authors' code (3 runs per seed) | 27 h per seed |
 # | `block_partial` | RoLoRA trained B, B, A, A; RTE and MNLI, 20% of 50 clients (2 runs per seed) | 2.5 h per seed |
-# | `adamw_chain` | AdamW on the clients, and clients in a chain as in the authors' code (16 runs per seed) | 25 h per seed |
+# | `adamw_chain` | AdamW on the clients, and clients in a chain as in the authors' code (22 runs per seed) | 33 h per seed |
 #
 # `RUN` and `SEEDS` below are set for the error bars of the final report: seeds 1 and 2 of Table 1 on RTE and MRPC (36
 # runs, about 14 hours on a T4; RTE runs first). Keep them as they are when you run all again. The draft's runs (the
@@ -961,9 +961,12 @@ def train_runs(name, runs, folder=None):
                         anchors = (list(st['A']) if tA else []) + (list(st['B']) if tB else []) + list(st['H'])
                         # tag 'lra<k>' multiplies the rate of the rounds that train only A by k (RoLoRA's A-rounds)
                         lr_a = float(s['tag'][3:]) if str(s['tag'] or '').startswith('lra') and tA and not tB else 1.0
-                        # tag 'adam' (our change): AdamW on the clients instead of SGD, started anew for every client and round
-                        make_opt = torch.optim.AdamW if s['tag'] == 'adam' else torch.optim.SGD
-                        opt = make_opt(params, lr=s['lr'] * lr_a, weight_decay=WEIGHT_DECAY)
+                        # tag 'adam' (our change): AdamW on the clients instead of SGD, started anew for every client and
+                        # round. Two tests of which part of it helps: 'rms' is AdamW without momentum (beta1 = 0), and
+                        # 'sgdm' is SGD with momentum 0.9
+                        make_opt = torch.optim.AdamW if s['tag'] in ('adam', 'rms') else torch.optim.SGD
+                        more = {'rms': dict(betas=(0.0, 0.999)), 'sgdm': dict(momentum=0.9)}.get(s['tag'], {})
+                        opt = make_opt(params, lr=s['lr'] * lr_a, weight_decay=WEIGHT_DECAY, **more)
                         # tag 'scl' or 'sclf<floor>' (scaled RoLoRA, our change): in a round that trains one matrix, its gradient
                         # is multiplied by the inverse Gram matrix of the frozen matrix, as in ScaledGD, so the round
                         # changes B A by about as much whatever the sizes of A and B. The frozen matrix is the same on
@@ -1710,9 +1713,10 @@ block_partial_results = train_runs('block_partial', block_partial)
 # %% [markdown]
 # ### 32. AdamW on the clients, and clients in a chain
 # `adamw_chain`: the settings where RoLoRA stays on the plateau (RTE with 20 and 50 clients, MNLI with 50), changed in
-# two ways, for each seed in `EXTRA_SEEDS` (16 runs per seed). The tag `adam` trains the clients with AdamW at the rate
-# 5e-4 instead of SGD, for all three methods, and for RoLoRA also when only 20% of 50 clients join. We tried no other
-# rate over all rounds. The tag `leak<N>` repeats a side effect of the authors' released code: from round 2 on, a client
+# two ways, for each seed in `EXTRA_SEEDS` (22 runs per seed). The tag `adam` trains the clients with AdamW at the rate
+# 5e-4 instead of SGD, for all three methods, also when only 20% of 50 clients join, and with the non-IID labels of the
+# paper's Table 2. We tried no other rate over all rounds. On RTE with 20 clients the tags `rms` (AdamW without
+# momentum) and `sgdm` (SGD with momentum 0.9) test which part of AdamW helps RoLoRA. The tag `leak<N>` repeats a side effect of the authors' released code: from round 2 on, a client
 # starts the matrix it trains from where the client before it stopped, in one chain of all N clients, at the rate 0.005
 # of the authors' configuration. The chain is not federated averaging. It only shows how the paper's numbers can arise.
 # The runs set fp16 mixed precision, as in our earlier runs.
@@ -1726,8 +1730,12 @@ for seed in EXTRA_SEEDS:
                                 prec='fp16'))
     adamw_chain += [dict(SPEC, task='rte', clients=50, method=m, lr=5e-3, seed=seed, tag='leak50', prec='fp16')
                     for m in ('fedavg', 'ffa')]
-    adamw_chain += [dict(SPEC, task=task, clients=50, method='rolora', lr=5e-4, seed=seed, p=0.2, tag='adam',
-                         prec='fp16') for task in ('rte', 'mnli')]
+    adamw_chain += [dict(SPEC, task=task, clients=50, method=m, lr=5e-4, seed=seed, p=0.2, tag='adam', prec='fp16')
+                    for task, m in (('rte', 'rolora'), ('mnli', 'rolora'), ('mnli', 'fedavg'), ('mnli', 'ffa'))]
+    adamw_chain += [dict(SPEC, task='mnli', clients=10, method=m, lr=5e-4, seed=seed, split='dir0.5', tag='adam',
+                         prec='fp16') for m in ('rolora', 'fedavg')]
+    adamw_chain += [dict(SPEC, task='rte', clients=20, method='rolora', lr=lr, seed=seed, tag=tag, prec='fp16')
+                    for tag, lr in (('rms', 5e-4), ('sgdm', 0.01))]
 adamw_chain_results = train_runs('adamw_chain', adamw_chain)
 
 
