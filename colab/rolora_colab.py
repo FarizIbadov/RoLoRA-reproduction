@@ -1713,13 +1713,14 @@ block_partial_results = train_runs('block_partial', block_partial)
 # %% [markdown]
 # ### 32. AdamW on the clients, and clients in a chain
 # `adamw_chain`: the settings where RoLoRA stays on the plateau (RTE with 20 and 50 clients, MNLI with 50), changed in
-# two ways, for each seed in `EXTRA_SEEDS` (22 runs per seed). The tag `adam` trains the clients with AdamW at the rate
-# 5e-4 instead of SGD, for all three methods, also when only 20% of 50 clients join, and with the non-IID labels of the
-# paper's Table 2. We tried no other rate over all rounds. On RTE with 20 clients the tags `rms` (AdamW without
-# momentum) and `sgdm` (SGD with momentum 0.9) test which part of AdamW helps RoLoRA. The tag `leak<N>` repeats a side effect of the authors' released code: from round 2 on, a client
-# starts the matrix it trains from where the client before it stopped, in one chain of all N clients, at the rate 0.005
-# of the authors' configuration. The chain is not federated averaging. It only shows how the paper's numbers can arise.
-# The runs set fp16 mixed precision, as in our earlier runs.
+# two ways, for each seed in `EXTRA_SEEDS` (27 runs per seed). The tag `adam` trains the clients with AdamW at the rate
+# 5e-4 instead of SGD, for all three methods, also on MNLI with 20 clients, when only 20% of 50 clients join, and with
+# the non-IID labels of the paper's Table 2. On RTE with 20 clients RoLoRA also runs at the rates 2e-4 and 1e-3, and the
+# tags `rms` (AdamW without momentum) and `sgdm` (SGD with momentum 0.9) test which part of AdamW helps it. The tag
+# `leak<N>` repeats a side effect of the authors' released code: from round 2 on, a client starts the matrix it trains
+# from where the client before it stopped, in one chain of all N clients, at the rate 0.005 of the authors'
+# configuration. The chain is not federated averaging. It only shows how the paper's numbers can arise. The runs set
+# fp16 mixed precision, as in our earlier runs.
 # %% run
 adamw_chain = []
 for seed in EXTRA_SEEDS:
@@ -1734,8 +1735,10 @@ for seed in EXTRA_SEEDS:
                     for task, m in (('rte', 'rolora'), ('mnli', 'rolora'), ('mnli', 'fedavg'), ('mnli', 'ffa'))]
     adamw_chain += [dict(SPEC, task='mnli', clients=10, method=m, lr=5e-4, seed=seed, split='dir0.5', tag='adam',
                          prec='fp16') for m in ('rolora', 'fedavg')]
+    adamw_chain += [dict(SPEC, task='mnli', clients=20, method=m, lr=5e-4, seed=seed, tag='adam', prec='fp16')
+                    for m in METHODS]
     adamw_chain += [dict(SPEC, task='rte', clients=20, method='rolora', lr=lr, seed=seed, tag=tag, prec='fp16')
-                    for tag, lr in (('rms', 5e-4), ('sgdm', 0.01))]
+                    for tag, lr in (('adam', 2e-4), ('adam', 1e-3), ('rms', 5e-4), ('sgdm', 0.01))]
 adamw_chain_results = train_runs('adamw_chain', adamw_chain)
 
 

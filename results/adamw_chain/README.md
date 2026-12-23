@@ -12,10 +12,10 @@ Test accuracy (%) after the last round:
 |:--|:--|--:|--:|--:|--:|
 | RTE, 20 clients, 30 rounds | FedAvg-LoRA | 53.67 | 76.90 ± 1.08 | – | 51.87 ± 3.24 |
 | RTE, 20 clients, 30 rounds | FFA-LoRA | 51.62 | 78.10 ± 2.35 | – | 57.16 ± 1.46 |
-| RTE, 20 clients, 30 rounds | RoLoRA | 51.14 | 78.34 ± 1.57 | 80.51 (seed 0) | 78.82 ± 1.70 |
+| RTE, 20 clients, 30 rounds | RoLoRA | 51.14 | 78.34 ± 1.57 | 79.30 ± 1.27 | 78.82 ± 1.70 |
 | RTE, 50 clients, 12 rounds | FedAvg-LoRA | 49.82 | 70.64 ± 2.56 | 54.15 (seed 0) | 52.23 ± 1.10 |
 | RTE, 50 clients, 12 rounds | FFA-LoRA | 50.54 | 64.50 ± 6.89 | 78.70 (seed 0) | 55.72 ± 1.99 |
-| RTE, 50 clients, 12 rounds | RoLoRA | 51.99 | 68.23 ± 1.91 | 78.34 (seed 0) | 75.57 ± 2.88 |
+| RTE, 50 clients, 12 rounds | RoLoRA | 51.99 | 68.23 ± 1.91 | 77.26 ± 1.08 | 75.57 ± 2.88 |
 | MNLI, 50 clients, 30 rounds | FedAvg-LoRA | 48.03 | 83.30 ± 0.88 | – | 52.64 ± 15.07 |
 | MNLI, 50 clients, 30 rounds | FFA-LoRA | 34.76 | 75.56 ± 2.28 | – | 69.97 ± 5.57 |
 | MNLI, 50 clients, 30 rounds | RoLoRA | 33.62 | 78.52 ± 1.23 | 84.35 (seed 0) | 82.98 ± 3.36 |
@@ -31,6 +31,7 @@ Two more settings, MNLI with the non-IID labels of Section 4.3 and MNLI with 20 
 
 | Setting | Method | SGD | AdamW | Paper |
 |:--|:--|--:|--:|--:|
+| MNLI, 10 clients, non-IID labels, 150 rounds | FedAvg-LoRA | 83.59 ± 1.08 | 85.30 (seed 0) | 81.19 ± 0.23 |
 | MNLI, 10 clients, non-IID labels, 150 rounds | RoLoRA | 60.73 ± 22.73 (rate 0.02), 78.67 ± 1.92 (rate 0.01) | 83.37 ± 0.97 | 82.60 ± 0.69 |
 | MNLI, 20 clients, 75 rounds | RoLoRA | 64.46 ± 5.64 | 84.40 (seed 0) | 85.28 ± 1.04 |
 
@@ -38,8 +39,10 @@ Which part of AdamW helps? RoLoRA on RTE with 20 clients, where SGD reaches 51.1
 
 | Clients train with | Test accuracy |
 |:--|--:|
-| AdamW without momentum (β1 = 0), rate 0.0005 (tag `rms`) | 77.98 (seed 0) |
-| SGD with momentum 0.9, rate 0.01 (tag `sgdm`) | 60.65 (seed 0) |
+| AdamW without momentum (β1 = 0), rate 0.0005 (tag `rms`) | 76.05 ± 2.73 |
+| SGD with momentum 0.9, rate 0.01 (tag `sgdm`) | 57.28 ± 5.22 |
+| AdamW, rate 0.001 (tag `adam`) | 80.87 (seed 0) |
+| AdamW, rate 0.0002 (tag `adam`) | 78.70 (seed 0) |
 
 RoLoRA with AdamW on RTE with 20 clients and half the rounds (seed 0) reaches 52.7% at the rate 0.0001. RoLoRA with AdamW on RTE with 20 clients and half the rounds (seed 0) reaches 63.5% at the rate 0.0002. The chain at the rate 0.01 ends at 47.29 (seed 0) on RTE with 50 clients, so it is less stable at a larger rate.
 
