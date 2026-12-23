@@ -24,6 +24,7 @@ When each client joins a round with probability 0.2 (Section 5.2, Table 12 and F
 
 | Setting | Method | SGD | AdamW |
 |:--|:--|--:|--:|
+| RTE, 50 clients, 60 rounds | RoLoRA | 53.1 ± 5.1 | 79.42 ± 2.60 |
 | MNLI, 50 clients, 150 rounds | FedAvg-LoRA | 84.6 ± 0.4 | 86.37 (seed 0) |
 | MNLI, 50 clients, 150 rounds | RoLoRA | 67.7 ± 23.5 | 85.70 ± 0.34 |
 
